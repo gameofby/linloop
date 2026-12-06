@@ -4,7 +4,17 @@ const os = require("node:os");
 const crypto = require("node:crypto");
 const { spawn } = require("node:child_process");
 
-const DEFAULT_MODEL = "qwen2.5:0.5b";
+const MLX_ONLY = process.platform === "darwin" && process.arch === "arm64";
+const MLX_MODELS = [
+  { name: "qwen3.5:4b-nvfp4", size: "4.0 GB" },
+  { name: "qwen3.5:2b-mxfp8", size: "3.1 GB" },
+  { name: "qwen3.5:2b-nvfp4", size: "2.5 GB" },
+  { name: "qwen3.5:0.8b-mlx-bf16", size: "1.7 GB" },
+  { name: "qwen3.5:0.8b-mxfp8", size: "1.2 GB" },
+  { name: "qwen3.5:0.8b-nvfp4", size: "1.0 GB" },
+];
+const DEFAULT_MODEL = MLX_ONLY ? MLX_MODELS[0].name : "qwen2.5:0.5b";
+const DOWNLOAD_OPTIONS = MLX_ONLY ? MLX_MODELS.slice(1) : [];
 const OLLAMA_HOST = "http://127.0.0.1:11434";
 const OLLAMA_RELEASE = {
   url: "https://api.github.com/repos/ollama/ollama/releases/assets/774304881",
@@ -15,12 +25,24 @@ const OLLAMA_RELEASE = {
 function parseModel(value) {
   const model = String(value || "").trim();
   if (model.length > 160 || !/^[a-zA-Z0-9_][\w.-]*(?::[a-zA-Z0-9_][\w.-]*)?$/.test(model) || model.includes("..")) {
-    throw new Error("Use a model from the Ollama library, such as qwen2.5:0.5b.");
+    throw new Error("Use a model from the official Ollama library.");
+  }
+  if (MLX_ONLY && !MLX_MODELS.some(item => item.name === model)) {
+    throw new Error("Choose a supported Ollama MLX model in Settings.");
   }
   return { provider: "ollama", model };
 }
 function hasModel(names, model) {
   return Boolean(names?.includes(model) || (!model.includes(":") && names?.includes(`${model}:latest`)));
+}
+
+function availableModels(entries) {
+  return (entries || []).filter(({ name, details }) => {
+    try { parseModel(name); } catch { return false; }
+    if (!MLX_ONLY) return true;
+    // Older Ollama versions report the weight format without a runner field.
+    return details?.runner ? details.runner === "mlx" : details?.format === "safetensors";
+  }).map(entry => entry.name);
 }
 
 function transferSize(completed, total) {
@@ -118,30 +140,33 @@ class LocalAI {
       const response = await fetch(`${this.host}/api/tags`, { signal: AbortSignal.timeout(1200) });
       if (!response.ok) return null;
       const data = await response.json();
-      return Array.isArray(data.models) ? data.models.map(item => item.name) : null;
+      return Array.isArray(data.models) ? data.models : null;
     } catch { return null; }
   }
   async status(value = DEFAULT_MODEL) {
     const selected = parseModel(value);
-    let names = await this.models();
-    if (names === null && !this.ollamaBinary()) {
+    let entries = await this.models();
+    if (entries === null && !this.ollamaBinary()) {
       await this.reuseLegacyRuntime();
-      names = await this.models();
+      entries = await this.models();
     }
-    const installed = Boolean(this.ollamaBinary()) || names !== null;
+    const installed = Boolean(this.ollamaBinary()) || entries !== null;
     // Start an existing runtime to inspect its local models. Never download here.
-    if (names === null && installed) {
+    if (entries === null && installed) {
       await this.startRuntime();
-      names = await this.models();
+      entries = await this.models();
     }
     let pendingKey = "";
     try { pendingKey = JSON.parse(fs.readFileSync(path.join(this.root, "pending.json"), "utf8")).key || ""; } catch {}
-    const models = (names || []).filter(name => {
-      try { parseModel(name); return true; } catch { return false; }
-    });
+    const models = availableModels(entries);
+    const resumable = pendingKey === "initialize";
+    let pendingModel = "";
+    if (pendingKey && !resumable) {
+      try { pendingModel = parseModel(pendingKey).model; } catch {}
+    }
     return { ...selected, installed, ready: hasModel(models, selected.model),
-      defaultReady: hasModel(models, DEFAULT_MODEL), models, busy: Boolean(this.busy),
-      resumable: pendingKey === "initialize", pendingModel: pendingKey && pendingKey !== "initialize" ? pendingKey : "", operation: this.installingModel,
+      defaultReady: hasModel(models, DEFAULT_MODEL), models, downloadOptions: DOWNLOAD_OPTIONS, busy: Boolean(this.busy),
+      resumable, pendingModel, operation: this.installingModel,
       message: this.busy ? this.message : !installed ? "Not installed" : hasModel(models, DEFAULT_MODEL) ? "Ready" : "Default model needed" };
   }
 
@@ -243,7 +268,9 @@ class LocalAI {
   async requireModel(value) {
     const selected = parseModel(value);
     await this.startRuntime();
-    if (!hasModel(await this.models(), selected.model)) throw new Error("Download this model in Settings before selecting it.");
+    if (!hasModel(availableModels(await this.models()), selected.model)) {
+      throw new Error("Download this model in Settings before selecting it.");
+    }
     return selected.model;
   }
   async connection(value) {
@@ -272,7 +299,11 @@ class LocalAI {
   }
   async pullIfMissing(value, progress) {
     const selected = parseModel(value);
-    if (hasModel(await this.models(), selected.model)) { progress("Already installed"); return; }
+    const entries = await this.models();
+    if (hasModel(availableModels(entries), selected.model)) { progress("Already installed"); return; }
+    if (MLX_ONLY && entries?.some(entry => entry.name === selected.model)) {
+      throw new Error(`Ollama already has a model named ${selected.model} with an incompatible format. Change its name in Ollama and retry.`);
+    }
     // Fully qualify the official namespace. No third-party registries or namespaces.
     const name = `registry.ollama.ai/library/${selected.model}`;
     const response = await fetch(`${this.host}/api/pull`, { method: "POST", headers: { "Content-Type": "application/json" },
@@ -293,7 +324,13 @@ class LocalAI {
       const lines = pending.split("\n"); pending = lines.pop(); lines.forEach(consume);
     }
     pending += decoder.decode(); if (pending.trim()) consume(pending);
-    if (!hasModel(await this.models(), selected.model)) throw new Error("The model download did not finish. Retry the download.");
+    const downloaded = await this.models();
+    if (!hasModel(availableModels(downloaded), selected.model)) {
+      if (MLX_ONLY && downloaded?.some(entry => entry.name === selected.model)) {
+        throw new Error("Ollama did not report a compatible MLX model. Update Ollama and retry.");
+      }
+      throw new Error("The model download did not finish. Retry the download.");
+    }
     progress("Downloaded");
   }
   // Initial setup always prepares Ollama and the default model only.
@@ -325,7 +362,7 @@ function manager() {
   if (!instance) instance = new LocalAI(path.join(require("electron").app.getPath("userData"), "local-ai"));
   return instance;
 }
-module.exports = { DEFAULT_MODEL, DEFAULT_OLLAMA_MODEL: DEFAULT_MODEL, parseModel, LocalAI, downloadVerified,
+module.exports = { DEFAULT_MODEL, DEFAULT_OLLAMA_MODEL: DEFAULT_MODEL, DOWNLOAD_OPTIONS, parseModel, LocalAI, downloadVerified,
   status: model => manager().status(model), initialize: progress => manager().setup(DEFAULT_MODEL, progress),
   downloadModel: (model, progress) => manager().downloadModel(model, progress),
   requireModel: model => manager().requireModel(model), connection: model => manager().connection(model),

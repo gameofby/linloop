@@ -17,7 +17,7 @@ This project is a prototype. It supports English and French practice. It does no
 ## Features
 
 - **Separate setup and models:** Initial setup prepares Ollama and the default model. Add other models separately, then select an installed model to use it. Existing installations and models are reused without another download.
-- **Small Qwen default:** Intel and Apple Silicon both use `qwen2.5:0.5b`. Downloads use only the official Ollama library. Third-party namespaces, URLs, and local model paths are not accepted.
+- **Qwen defaults:** Apple Silicon uses the Ollama MLX model `qwen3.5:4b-nvfp4`. Intel uses `qwen2.5:0.5b`. Linloop downloads models from the official Ollama library.
 - **Compact controls:** Playback and settings align with the first input line. Settings replace the editor; Add model and Preferences stay collapsed until opened.
 - **Paper editor:** Write on plain paper with a standard text font. Input and results use the same Markdown document style. Select Cream, White, or Dark in settings. Cream is the default, with a faint warm tint.
 - **Markdown:** Edit Markdown source in the input. Move focus out of the input to see formatted headings, lists, emphasis, and code. Click the formatted input to edit it again. Results, translations, notes, and the Grammar and Refine headings use rendered Markdown. Raw HTML stays as text. Links show their labels without navigation; images show their descriptions. Copy preserves the result source.
@@ -48,26 +48,34 @@ The macOS builds use ad-hoc signatures. They do not have Apple notarization. Gat
 ## Set up local AI
 
 1. Select the gear icon beside the input.
-2. If needed, select **Set up** to install Ollama and download the default `qwen2.5:0.5b` model. If only the default model is missing, the button says **Get default model**.
+2. If needed, select **Set up** to install Ollama and download the default model for your Mac. If only the default model is missing, the button says **Get default model**.
 3. Wait for **Ready**. When Ollama and the default model are already present, no setup button appears. Repeated setup does not reinstall the runtime or pull an existing model again.
 
 Setup shows a live progress bar. Runtime downloads show the percentage and downloaded size. Model downloads show the current layer percentage and downloaded size. If setup stops, open settings and select **Continue setup**. Linloop keeps partial runtime downloads and asks Ollama to resume missing model data. A verified runtime archive is reused after an extraction failure. Extraction uses a temporary directory; incomplete files are not used as an installed runtime. A runtime from an older Linloop version is reused only after its service passes a health check. Keep the `local-ai` directory to retain this progress.
 
-The default is the [Qwen2.5 0.5B instruction model](https://ollama.com/library/qwen2.5:0.5b), about 398 MB. Runtime downloads need additional space. Select a larger official model if you need more reliable corrections. Initial downloads need an internet connection; installed models run locally.
+On Apple Silicon, the default is [Qwen3.5 4B NVFP4](https://ollama.com/library/qwen3.5:4b-nvfp4), about 4.0 GB. On Intel, the default is [Qwen2.5 0.5B](https://ollama.com/library/qwen2.5:0.5b), about 398 MB. Allow additional space for the runtime. Downloads require an internet connection. Installed models run locally.
 
 ### Add or switch a model
 
-1. Open **Add model** and enter an official Ollama library name, such as `qwen3:0.6b`.
+1. Open **Add model**. On Apple Silicon, choose a smaller MLX model from the list below. On Intel, enter an official Ollama library name, such as `qwen3:0.6b`.
 2. Select **Download**. This downloads that model only. It never installs Ollama and does not change the current model. An existing model is reused without another pull.
 3. Select the downloaded model under **Model** to use it. Selection saves immediately and never starts a download.
 
-Ollama must be set up before adding models. Downloads are restricted to `registry.ollama.ai/library`. Custom namespaces, external registries, URLs, and local paths are not supported. Only installed models appear in the selector. There is no service-address setting.
+| Apple Silicon download option | Approximate download size |
+| --- | ---: |
+| `qwen3.5:2b-mxfp8` | 3.1 GB |
+| `qwen3.5:2b-nvfp4` | 2.5 GB |
+| `qwen3.5:0.8b-mlx-bf16` | 1.7 GB |
+| `qwen3.5:0.8b-mxfp8` | 1.2 GB |
+| `qwen3.5:0.8b-nvfp4` | 1.0 GB |
+
+Install Ollama before you add models. Downloads are restricted to `registry.ollama.ai/library`. Custom namespaces, external registries, URLs, and local paths are not supported. The selector shows installed models that Linloop supports on your Mac. There is no service-address setting.
 
 Linloop reuses a local Ollama service at `127.0.0.1:11434` or an installed executable. It can start an existing runtime to check local models without downloading them. If no runtime exists, initial setup installs a pinned, checksum-verified runtime in the Electron `userData` directory under `local-ai`. An app-managed runtime keeps its models there; an existing Ollama installation keeps its own storage. Linloop stops processes it started when it quits and leaves external services running.
 
 The runtime is installed on demand rather than included in the app installer. See [runtime embedding research](docs/research/local-ai-embedding.md) for the size and platform review.
 
-This version no longer downloads MLX, Hugging Face, or ModelScope models. An older MLX model selection resets to the Ollama Qwen default. Existing MLX files are left on disk. Hotkeys, themes, dictionary options, and stored vocabulary are preserved.
+On Apple Silicon, Linloop uses only the listed Ollama MLX models. When you upgrade, an unsupported model selection resets to the default. Linloop keeps existing model files, hotkeys, themes, dictionary options, and stored vocabulary.
 
 For a real network test, run `bun scripts/verify-clean-install.ts`. It installs the official runtime and default model in a separate temporary directory on port `21437`, interrupts each download, restarts the service, and checks inference and repeat setup. It needs internet access and additional disk space. Set `LINLOOP_INSTALL_TEST_CHUNK_MIB=8` to repeat the model interruption after each further 8 MiB. Set `LINLOOP_INSTALL_TEST_ROOT` to the printed test directory to continue that isolated test. The script prints the test directory; remove that directory after the test if you do not need its downloaded files.
 

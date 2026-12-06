@@ -9,8 +9,11 @@ app.setPath("userData", dir);
 let finish, fail;
 let initialized = 0, downloads = 0, installed = false;
 const models = [];
+const mlx = localAI.DOWNLOAD_OPTIONS.length > 0;
+const extra = mlx ? "qwen3.5:0.8b-nvfp4" : "qwen3:0.6b";
+const downloadControl = mlx ? "mlx-model-download" : "model-download";
 localAI.status = async model => ({ ...localAI.parseModel(model), installed,
-  ready: models.includes(model), defaultReady: models.includes(localAI.DEFAULT_MODEL), models: [...models], busy: false,
+  ready: models.includes(model), defaultReady: models.includes(localAI.DEFAULT_MODEL), models: [...models], downloadOptions: localAI.DOWNLOAD_OPTIONS, busy: false,
   message: installed ? "Ready" : "Not installed" });
 localAI.initialize = async report => {
   initialized++; report("Preparing Ollama…");
@@ -65,7 +68,13 @@ async function run() {
   assert.equal(store.getSettings().model, localAI.DEFAULT_MODEL);
   assert.equal(await js("document.getElementById('model').value"), localAI.DEFAULT_MODEL);
   await wait(100); fs.writeFileSync(path.join(out, "compact-settings.png"), (await win.capturePage()).toPNG());
-  await js("document.getElementById('model-download-panel').open = true; document.getElementById('model-download').value = 'qwen3:0.6b'; document.getElementById('ai-download').click()");
+  if (mlx) {
+    assert.equal(await js("document.getElementById('model-download').classList.contains('hidden')"), true);
+    const choices = await js("[...document.getElementById('mlx-model-download').options].map(o => [o.value, o.text])");
+    assert.deepEqual(choices, localAI.DOWNLOAD_OPTIONS.map(({name, size}) => [name, `${name} · ${size}`]));
+  }
+  await js(`document.getElementById('model-download-panel').open = true;
+    document.getElementById('${downloadControl}').value = '${extra}'; document.getElementById('ai-download').click()`);
   await until(() => downloads === 1);
   assert.equal(initialized, 2, 'Adding a model must not initialize Ollama again');
   assert.equal(store.getSettings().model, localAI.DEFAULT_MODEL, 'Downloading must not switch the model');
@@ -74,14 +83,15 @@ async function run() {
   fs.writeFileSync(path.join(out, "download-progress.png"), (await win.capturePage()).toPNG());
   assert.equal(await js("document.getElementById('download-progress').classList.contains('hidden')"), false);
   finish();
-  await until(() => js("document.querySelector('#model option[value=\"qwen3:0.6b\"]') !== null && !document.getElementById('model').disabled"));
+  await until(() => js(`[...document.getElementById('model').options].some(o => o.value === '${extra}')
+    && !document.getElementById('model').disabled`));
   assert.equal(store.getSettings().model, localAI.DEFAULT_MODEL);
-  await js("document.getElementById('model').value = 'qwen3:0.6b'; document.getElementById('model').dispatchEvent(new Event('change'))");
-  await until(() => store.getSettings().model === "qwen3:0.6b");
+  await js(`document.getElementById('model').value = '${extra}'; document.getElementById('model').dispatchEvent(new Event('change'))`);
+  await until(() => store.getSettings().model === extra);
   await until(() => js("!document.getElementById('model').disabled"));
   assert.equal(initialized, 2); assert.equal(downloads, 1);
-  await js("document.getElementById('model-download').value = 'user/model'; document.getElementById('ai-download').click()");
-  await until(() => js("document.getElementById('model-download-status').textContent.includes('Ollama library')"));
+  await assert.rejects(js("window.linloop.downloadModel('user/model')"), /Ollama library/);
+  if (mlx) await assert.rejects(js("window.linloop.downloadModel('qwen2.5:0.5b')"), /Ollama MLX/);
   assert.equal(downloads, 1, 'Namespaced third-party models must be rejected before download');
   await js("document.getElementById('settings-close').click(); document.getElementById('gear').click()");
   await until(() => js("document.getElementById('ai-status').textContent === 'Ready'"));

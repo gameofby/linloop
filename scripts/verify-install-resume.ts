@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-const { downloadVerified, LocalAI } = require('../src/main/local-ai');
+const { downloadVerified, LocalAI, DEFAULT_MODEL, DOWNLOAD_OPTIONS } = require('../src/main/local-ai');
 async function run() {
 const root = fs.mkdtempSync(join(tmpdir(), 'linloop-resume-'));
 try {
@@ -62,7 +62,8 @@ try {
  } finally { globalThis.fetch = originalFetch; repair.stop(); }
  const legacyRoot = join(root, 'legacy');
  fs.mkdirSync(join(legacyRoot, 'ollama'), {recursive:true});
- fs.writeFileSync(join(legacyRoot, 'ollama/ollama'), `#!${process.execPath}\nconst http=require('node:http'); const port=new URL(process.env.OLLAMA_HOST).port; http.createServer((req,res)=>{res.setHeader('content-type','application/json');res.end(JSON.stringify({models:[{name:'qwen2.5:0.5b'}]}));}).listen(port,'127.0.0.1');`, {mode:0o755});
+ const models = [{ name: DEFAULT_MODEL, details: { format: DOWNLOAD_OPTIONS.length ? 'safetensors' : 'gguf' } }];
+ fs.writeFileSync(join(legacyRoot, 'ollama/ollama'), `#!${process.execPath}\nconst http=require('node:http'); const port=new URL(process.env.OLLAMA_HOST).port; http.createServer((req,res)=>{res.setHeader('content-type','application/json');res.end(JSON.stringify({models:${JSON.stringify(models)}}));}).listen(port,'127.0.0.1');`, {mode:0o755});
  const legacy = new LocalAI(legacyRoot, {localOnly:true,host:'http://127.0.0.1:21438'});
  try {
   const state = await legacy.status();

@@ -4,6 +4,7 @@ const os = require("node:os");
 const path = require("node:path");
 const http = require("node:http");
 const { app, BrowserWindow, clipboard } = require("electron");
+const localAI = require("../src/main/local-ai");
 
 // Use the real Ollama client, main process, preload, and renderer. Only the
 // model server is a fixture, so this check needs no installed model.
@@ -15,7 +16,7 @@ const prompts = [];
 const server = http.createServer(async (request, response) => {
   response.setHeader("Content-Type", "application/json");
   if (request.url === "/api/tags") {
-    response.end(JSON.stringify({ models: [{ name: "fixture" }] }));
+    response.end(JSON.stringify({ models: [{ name: localAI.DEFAULT_MODEL }] }));
     return;
   }
   let raw = "";
@@ -50,8 +51,8 @@ async function run() {
   await app.whenReady();
   const store = require("../src/main/store");
   await store.init();
-  store.setSettings({ dictionaryFirst: false, model: "fixture" });
-  require("../src/main/local-ai").connection = async () => ({ provider: "ollama", host: `http://127.0.0.1:${server.address().port}`, model: "fixture" });
+  store.setSettings({ dictionaryFirst: false, model: localAI.DEFAULT_MODEL });
+  localAI.connection = async () => ({ provider: "ollama", host: `http://127.0.0.1:${server.address().port}`, model: localAI.DEFAULT_MODEL });
   store.saveItems([{ kind: "word", term: "nonetheless" }]);
   require("../src/main/main");
   await until(() => BrowserWindow.getAllWindows().length);

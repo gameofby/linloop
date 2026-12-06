@@ -17,7 +17,7 @@ Linloop 是一款适用于 macOS 的英语和法语练习桌面应用。通过�
 ## 功能
 
 - **初始化与模型管理分开：** 初始化只准备 Ollama 和默认模型。其他模型单独下载，再从已安装模型中切换。已有运行环境和模型直接复用，不重复下载。
-- **最小 Qwen 默认模型：** Intel 和 Apple Silicon 均使用 `qwen2.5:0.5b`。只允许从 Ollama 官方模型库下载，不接受第三方命名空间、网址或本地模型路径。
+- **Qwen 默认模型：** Apple Silicon 使用 Ollama MLX 模型 `qwen3.5:4b-nvfp4`，Intel 使用 `qwen2.5:0.5b`。Linloop 只从 Ollama 官方模型库下载模型。
 - **紧凑控件：** 播放和设置按钮与输入首行对齐。设置页替换编辑器，Add model 和 Preferences 默认折叠。
 - **纸张编辑器：** 使用纯净纸张和标准正文字体，输入与结果采用一致的 Markdown 文档样式。可在设置中选择 Cream（微暖）、White（白色）或 Dark（深色），默认使用微暖色纸张。
 - **Markdown：** 在输入区编辑 Markdown 源码。移出焦点后，显示格式化的标题、列表、强调和代码；点击格式化的输入内容可继续编辑。结果、翻译、说明以及 Grammar 和 Refine 标题均渲染为 Markdown。原始 HTML 按文本显示，链接仅显示文字且不会跳转，图片显示描述。复制时保留结果源码。
@@ -48,26 +48,34 @@ macOS 构建使用临时签名（ad-hoc signing），未经过 Apple 公证。�
 ## 配置本地 AI
 
 1. 点击输入区旁的齿轮图标。
-2. 如有需要，点击 **Set up** 安装 Ollama 并下载默认 `qwen2.5:0.5b` 模型。仅缺少默认模型时，按钮显示 **Get default model**。
+2. 如有需要，点击 **Set up** 安装 Ollama 并下载适用于当前 Mac 的默认模型。仅缺少默认模型时，按钮显示 **Get default model**。
 3. 等待 **Ready**。Ollama 和默认模型已存在时，不显示初始化按钮。重复初始化不会重装运行环境，也不会重新拉取已有模型。
 
 安装时显示动态进度条。运行环境下载显示百分比和已下载大小，模型下载显示当前数据层的百分比和已下载大小。如果安装中断，请重新打开设置并点击 **Continue setup**。Linloop 保留运行环境的部分下载文件，并让 Ollama 继续下载缺少的模型数据。解压失败后会复用已校验的压缩包。解压先写入临时目录，不会将半成品当作已安装的运行环境。旧版 Linloop 安装的运行环境只有通过服务健康检查后才会复用。请保留 `local-ai` 目录以保留这些进度。
 
-默认使用 [Qwen2.5 0.5B 指令模型](https://ollama.com/library/qwen2.5:0.5b)，约 398 MB。运行环境需要额外空间。如需更可靠的纠错，可选择更大的官方模型。首次下载需要联网，已安装模型在本地运行。
+Apple Silicon 的默认模型为 [Qwen3.5 4B NVFP4](https://ollama.com/library/qwen3.5:4b-nvfp4)，约 4.0 GB。Intel 的默认模型为 [Qwen2.5 0.5B](https://ollama.com/library/qwen2.5:0.5b)，约 398 MB。运行环境需要额外空间。下载需要联网，已安装模型在本地运行。
 
 ### 添加或切换模型
 
-1. 展开 **Add model**，输入 Ollama 官方模型库中的名称，例如 `qwen3:0.6b`。
+1. 展开 **Add model**。在 Apple Silicon 上，从下表选择较小的 MLX 模型。在 Intel 上，输入 Ollama 官方模型库中的名称，例如 `qwen3:0.6b`。
 2. 点击 **Download**。该操作只下载模型，不安装 Ollama，也不改变当前模型。模型已存在时直接复用，不再拉取。
 3. 从 **Model** 中选择已下载的模型。选择后立即保存，不触发下载。
 
-添加模型前必须完成 Ollama 初始化。下载仅允许访问 `registry.ollama.ai/library`，不支持自定义命名空间、外部模型仓库、网址或本地路径。模型下拉框只显示已安装模型，不提供服务地址设置。
+| Apple Silicon 可选模型 | 下载大小（约） |
+| --- | ---: |
+| `qwen3.5:2b-mxfp8` | 3.1 GB |
+| `qwen3.5:2b-nvfp4` | 2.5 GB |
+| `qwen3.5:0.8b-mlx-bf16` | 1.7 GB |
+| `qwen3.5:0.8b-mxfp8` | 1.2 GB |
+| `qwen3.5:0.8b-nvfp4` | 1.0 GB |
+
+添加模型前请先安装 Ollama。下载仅允许访问 `registry.ollama.ai/library`，不支持自定义命名空间、外部模型仓库、网址或本地路径。模型下拉框只显示已安装且受 Linloop 支持的模型，不提供服务地址设置。
 
 应用优先复用 `127.0.0.1:11434` 上的 Ollama 服务或已有可执行文件。服务未运行时，可启动已有运行环境来检查本地模型，不触发下载。没有运行环境时，初始化在 Electron `userData` 目录下的 `local-ai` 中安装固定版本且经过校验的 Ollama。应用管理的运行环境将模型保存在该目录；已有 Ollama 安装仍使用自己的存储位置。退出时只停止应用自己启动的进程，不停止外部服务。
 
 运行环境按需安装，不包含在应用安装包内。体积和平台限制见[运行环境内置研究](docs/research/local-ai-embedding.md)。
 
-本版本不再下载 MLX、Hugging Face 或 ModelScope 模型。旧的 MLX 模型选择会恢复为 Ollama 的 Qwen 默认模型，已有 MLX 文件保留在磁盘上。快捷键、主题、词典选项和已存储词汇保持可用。
+在 Apple Silicon 上，Linloop 只使用上文列出的 Ollama MLX 模型。升级后，如果之前选用的模型不受支持，Linloop 会改用默认模型。已有模型文件、快捷键、主题、词典选项和已存储词汇都会保留。
 
 真实联网测试可运行 `bun scripts/verify-clean-install.ts`。该测试使用独立临时目录和端口 `21437`，安装官方运行环境及默认模型，分别中断下载，重启服务，再检查推理和重复初始化。测试需要联网和额外磁盘空间。设置 `LINLOOP_INSTALL_TEST_CHUNK_MIB=8` 可在每多下载 8 MiB 后重复中断。将 `LINLOOP_INSTALL_TEST_ROOT` 设为脚本打印的测试目录，可继续同一次隔离测试。脚本会打印测试目录，不再需要下载文件时可删除该目录。
 

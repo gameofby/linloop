@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-const { LocalAI, DEFAULT_MODEL, parseModel, downloadVerified } = require("../src/main/local-ai");
+const { LocalAI, DEFAULT_MODEL, DOWNLOAD_OPTIONS, parseModel, downloadVerified } = require("../src/main/local-ai");
 const ollama = require("../src/main/ollama");
 
 async function run() {
@@ -11,48 +11,65 @@ async function run() {
   const originalFetch = globalThis.fetch;
   const ai = new LocalAI(root);
   try {
-    assert.equal(DEFAULT_MODEL, "qwen2.5:0.5b");
-    assert.equal(parseModel("qwen3:0.6b").provider, "ollama");
+    const mlx = process.platform === "darwin" && process.arch === "arm64";
+    const extra = mlx ? "qwen3.5:0.8b-nvfp4" : "qwen3:0.6b";
+    const modelEntry = (name, format = mlx ? "safetensors" : "gguf", runner?: string) => ({ name, details: { format, runner } });
+    assert.equal(DEFAULT_MODEL, mlx ? "qwen3.5:4b-nvfp4" : "qwen2.5:0.5b");
+    assert.equal(parseModel(extra).provider, "ollama");
+    if (mlx) assert.throws(() => parseModel("qwen2.5:0.5b"), /Ollama MLX/);
     for (const value of ["", "../bad", "-bad", "/tmp/model", "https://example.com/model", "bad;command", "user/model", "mlx-community/Qwen2.5-0.5B-Instruct-4bit", "registry.example.com/library/model"]) {
       assert.throws(() => parseModel(value), /Ollama library/);
     }
     assert.equal(ai.environment().ELECTRON_RUN_AS_NODE, undefined);
     let running = false, starts = 0, runtimeInstalls = 0;
-    const names = [DEFAULT_MODEL];
+    const entries = [modelEntry(DEFAULT_MODEL)];
     ai.ollamaBinary = () => "/already-installed/ollama";
-    ai.models = async () => running ? [...names] : null;
+    ai.models = async () => running ? [...entries] : null;
     ai.launch = () => { starts++; running = true; return { exited: false, child: { kill() {} } }; };
     const state = await ai.status(DEFAULT_MODEL);
     assert.equal(state.ready, true, 'A stopped service must not hide its already installed models');
     assert.equal(starts, 1);
+    assert.deepEqual(state.downloadOptions, DOWNLOAD_OPTIONS);
+    writeFileSync(join(root, "pending.json"), JSON.stringify({ key: "initialize" }));
+    const interruptedSetup = await ai.status();
+    assert.equal(interruptedSetup.resumable, true);
+    assert.equal(interruptedSetup.pendingModel, "");
+    if (mlx) {
+      entries.push(modelEntry(extra, "gguf", "ggml"));
+      entries.push(modelEntry("qwen2.5:0.5b", "gguf"));
+      assert.deepEqual((await ai.status()).models, [DEFAULT_MODEL]);
+      await assert.rejects(ai.requireModel(extra), /Download/);
+      await assert.rejects(ai.downloadModel(extra), /incompatible format/);
+      entries.splice(1);
+    }
     let pulls = 0;
     globalThis.fetch = (async (url, options) => {
       assert.ok(String(url).endsWith("/api/pull"));
       assert.equal(options.method, "POST");
       const body = JSON.parse(options.body);
-      assert.equal(body.model, "registry.ollama.ai/library/qwen3:0.6b");
+      assert.equal(body.model, `registry.ollama.ai/library/${extra}`);
       pulls++;
-      names.push("qwen3:0.6b");
+      entries.push(modelEntry(extra));
       return new Response('{"status":"success"}\n');
     }) as typeof fetch;
     await ai.setup(DEFAULT_MODEL);
     assert.equal(pulls, 0, 'Repeat initialization must not pull a cached default model');
     ai.installRuntime = async () => { runtimeInstalls++; throw new Error('Runtime installation is forbidden in model download'); };
-    await ai.downloadModel("qwen3:0.6b");
+    await ai.downloadModel(extra);
     assert.equal(runtimeInstalls, 0);
     assert.equal(pulls, 1);
-    await ai.downloadModel("qwen3:0.6b");
+    await ai.downloadModel(extra);
     assert.equal(pulls, 1, 'An existing added model must also skip the pull');
-    await assert.rejects(ai.requireModel("qwen3:8b"), /Download/);
+    await assert.rejects(ai.requireModel(mlx ? "qwen3.5:2b-nvfp4" : "qwen3:8b"), /Download/);
     assert.equal(pulls, 1, 'Selecting a missing model must never download it');
-    assert.equal(await ai.requireModel("qwen3:0.6b"), "qwen3:0.6b");
-    assert.throws(() => ai.setup("qwen3:0.6b"), /default model/);
+    assert.equal(await ai.requireModel(extra), extra);
+    assert.throws(() => ai.setup(extra), /default model/);
 
     const missing = new LocalAI(root);
     missing.ollamaBinary = () => undefined;
     missing.models = async () => null;
     missing.installRuntime = async () => { runtimeInstalls++; };
-    await assert.rejects(missing.downloadModel("qwen3:0.6b"), /set up Ollama first/);
+    await assert.rejects(missing.downloadModel(extra), /set up Ollama first/);
     assert.equal(runtimeInstalls, 0, 'Adding a model before setup must not install Ollama');
 
     const bytes = Buffer.from("a verified runtime archive");
@@ -77,6 +94,16 @@ async function run() {
     await store.init(legacy);
     assert.equal(store.getSettings().model, DEFAULT_MODEL, 'An older MLX selection must migrate to the official Ollama default');
     assert.equal(store.listItems()[0].term, "nonetheless", 'Migration must preserve vocabulary');
+    if (mlx) {
+      const previous = new SQL.Database(readFileSync(file));
+      previous.run("UPDATE settings SET value = 'qwen2.5:0.5b' WHERE key = 'model'");
+      writeFileSync(file, Buffer.from(previous.export())); previous.close();
+      await store.init(legacy);
+      assert.equal(store.getSettings().model, DEFAULT_MODEL, 'A GGUF selection must migrate on Apple Silicon');
+      store.setSettings({ model: extra });
+      await store.init(legacy);
+      assert.equal(store.getSettings().model, extra, 'A supported MLX selection must survive restart');
+    }
     console.log("PASS: official-library-only downloads, existing runtime and model reuse, stopped service detection, separate initialization and model download, cached download skip, missing-model selection, and runtime checksums");
   } finally { globalThis.fetch = originalFetch; ai.stop(); rmSync(root, { recursive: true, force: true }); }
 }

@@ -537,6 +537,7 @@ const aiInitialize = document.getElementById("ai-initialize");
 const modelInput = document.getElementById("model");
 const modelStatus = document.getElementById("model-status");
 const downloadInput = document.getElementById("model-download");
+const downloadSelect = document.getElementById("mlx-model-download") as HTMLSelectElement;
 const downloadButton = document.getElementById("ai-download");
 const downloadStatus = document.getElementById("model-download-status");
 let aiWorking = false;
@@ -549,6 +550,7 @@ function setAIWorking(working) {
   aiInitialize.disabled = true;
   modelInput.disabled = true;
   downloadInput.disabled = true;
+  downloadSelect.disabled = true;
   downloadButton.disabled = true;
 }
 
@@ -573,16 +575,28 @@ async function refreshAIStatus() {
       modelInput.prepend(option);
     }
     aiStatusEl.textContent = state.message;
+    const downloadOptions = state.downloadOptions || [];
+    const useDownloadSelect = downloadOptions.length > 0;
+    downloadSelect.classList.toggle("hidden", !useDownloadSelect);
+    downloadInput.classList.toggle("hidden", useDownloadSelect);
+    if (useDownloadSelect && !downloadSelect.options.length) {
+      for (const { name, size } of downloadOptions) {
+        downloadSelect.add(new Option(`${name} · ${size}`, name));
+      }
+    }
     if (state.pendingModel && !aiWorking) {
-      downloadInput.value = state.pendingModel;
-      document.getElementById("model-download-panel").open = true;
-      if (!downloadStatus.textContent) showFieldStatus(downloadStatus, "Download interrupted. Select Download to continue.");
+      if (!useDownloadSelect || downloadOptions.some(option => option.name === state.pendingModel)) {
+        (useDownloadSelect ? downloadSelect : downloadInput).value = state.pendingModel;
+        document.getElementById("model-download-panel").open = true;
+        if (!downloadStatus.textContent) showFieldStatus(downloadStatus, "Download interrupted. Select Download to continue.");
+      }
     }
     if (state.busy) updateDownloadProgress(state.operation === "initialize" ? "setup-progress" : "download-progress", state.message);
     aiInitialize.classList.toggle("hidden", state.installed && state.defaultReady);
     aiInitialize.textContent = state.resumable ? "Continue setup" : state.installed ? "Get default model" : "Set up";
     modelInput.disabled = aiWorking || !state.models.length;
-    downloadInput.disabled = aiWorking || !state.installed;
+    downloadInput.disabled = useDownloadSelect || aiWorking || !state.installed;
+    downloadSelect.disabled = !useDownloadSelect || aiWorking || !state.installed;
     downloadButton.disabled = aiWorking || !state.installed;
     aiInitialize.disabled = aiWorking || state.busy;
   } catch (error) {
@@ -640,10 +654,11 @@ aiInitialize.addEventListener("click", async () => {
   }
 });
 downloadButton.addEventListener("click", async () => {
-  if (aiWorking || !downloadInput.value.trim()) return;
+  const model = (downloadSelect.classList.contains("hidden") ? downloadInput : downloadSelect).value.trim();
+  if (aiWorking || !model) return;
   setAIWorking(true);
   try {
-    await window.linloop.downloadModel(downloadInput.value.trim());
+    await window.linloop.downloadModel(model);
     showFieldStatus(downloadStatus, "Downloaded. Select it in Model to use it.");
     await refreshAIStatus();
   } catch (error) { showFieldStatus(downloadStatus, error.message); }
