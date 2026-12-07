@@ -52,7 +52,11 @@ async function run() {
   assert.equal(await js("getComputedStyle(document.querySelector('.writing-area')).display"), 'none', 'Settings must replace the editor');
   assert.equal(await js("document.querySelectorAll('#settings details[open]').length"), 0);
   assert.equal(await js("document.querySelector('#host, #ai-install') === null"), true);
-  await js("document.getElementById('ai-initialize').click()");
+  assert.equal(await js("modelDropdownValue.textContent"), "Choose a model");
+  assert.equal(await js("modelList.checkVisibility()"), false);
+  await js("modelDropdownTrigger.click()");
+  assert.equal(await js("modelDropdown.open && modelList.checkVisibility()"), true);
+  await js("aiInitialize.click()");
   await until(() => initialized === 1);
   await js("document.getElementById('ai-initialize').click()");
   assert.equal(initialized, 1);
@@ -69,7 +73,8 @@ async function run() {
   const choice = model => `modelRow(${JSON.stringify(model)}).querySelector('input')`;
   const download = model => `modelRow(${JSON.stringify(model)}).querySelector('button')`;
   assert.equal(await js(`${choice(localAI.DEFAULT_MODEL)}.checked`), true);
-  await wait(100); fs.writeFileSync(path.join(out, "compact-settings.png"), (await win.capturePage()).toPNG());
+  assert.equal(await js("modelDropdownValue.textContent"), localAI.DEFAULT_MODEL);
+  await wait(100); fs.writeFileSync(path.join(out, "model-dropdown-open.png"), (await win.capturePage()).toPNG());
   assert.equal(await js("addModelRow.classList.contains('hidden')"), mlx);
   assert.equal(await js("availableHeading.isConnected"), mlx);
   assert.equal(await js(`modelRow('${extra}').classList.contains('available')`), true);
@@ -91,6 +96,15 @@ async function run() {
   await js(`${choice(extra)}.click()`);
   await until(() => store.getSettings().model === extra);
   await until(() => js(`${choice(extra)}.checked && !modelSettings.disabled`));
+  assert.equal(await js("modelDropdown.open"), false);
+  assert.equal(await js("modelDropdownValue.textContent"), extra);
+  assert.equal(await js("downloadStatus.classList.contains('hidden')"), true);
+  assert.equal(await js("document.activeElement === modelDropdownTrigger"), true);
+  await wait(100); fs.writeFileSync(path.join(out, "model-dropdown-closed.png"), (await win.capturePage()).toPNG());
+  await js(`modelDropdownTrigger.click(); ${choice(extra)}.focus();
+    ${choice(extra)}.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))`);
+  assert.equal(await js("!modelDropdown.open && document.activeElement === modelDropdownTrigger"), true);
+  await js("modelDropdownTrigger.click()");
   assert.equal(initialized, 2); assert.equal(downloads, 1);
   if (!mlx) {
     await js(`addModel.open = true; downloadInput.value = '${custom}';
@@ -133,7 +147,7 @@ async function run() {
       return [cursor, dragging];
     }
     return [...points.map(([x, y]) => check(document.elementFromPoint(x, y))),
-      ...[modelList.querySelector('input'), document.querySelector('#preferences summary'), modelList.querySelector('button')].map(check)];
+      ...[modelDropdownTrigger, document.querySelector('#preferences summary'), modelList.querySelector('button')].map(check)];
   })()`);
   assert.deepEqual(dragTargets.slice(0, 4), Array.from({ length: 4 }, () => ["grab", true]),
     "Each settings margin must start a drag and show an open hand");
@@ -144,7 +158,8 @@ async function run() {
   models.splice(models.indexOf(extra), 1);
   const checkDraft = () => js("input.value = 'Keep this draft.'; runRefine()");
   await checkDraft();
-  assert.equal(await js("shell.classList.contains('settings-open')"), true, "A missing model must open Settings");
+  assert.equal(await js("shell.classList.contains('settings-open') && modelDropdown.open"), true,
+    "A missing model must open Settings and expand the dropdown");
   assert.equal(await js("document.activeElement === modelList.querySelector('input')"), true);
   assert.match(await js("modelStatus.textContent"), /Select an installed model/);
   assert.equal(await js("input.value"), "Keep this draft.");
@@ -193,7 +208,7 @@ async function run() {
   assert.equal(await js("input.value"), "Keep this draft.");
   assert.equal(store.getSettings().model, localAI.DEFAULT_MODEL);
   assert.deepEqual(requests, ["grammar", "refine"].map(mode => ({ mode, text: "Keep this draft.", model: localAI.DEFAULT_MODEL })));
-  console.log("PASS: model list, row downloads, direct selection, drag margins, model recovery, download confirmation and decline, setup retry, and automatic draft retry");
+  console.log("PASS: model dropdown opens and closes, row downloads, direct selection, drag margins, model recovery, download confirmation and decline, setup retry, and automatic draft retry");
 }
 run().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => {
   fs.rmSync(dir, { recursive: true, force: true }); app.exit(process.exitCode || 0);

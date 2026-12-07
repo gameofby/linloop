@@ -16,7 +16,7 @@ Linloop 是一款适用于 macOS 的英语和法语练习桌面应用。通过�
 
 ## 功能
 
-- **模型列表：** 在设置中直接选择已安装的模型。可下载的模型以灰色显示，同行提供 Download 按钮。初始化会准备 Ollama 和默认模型。
+- **模型下拉菜单：** 在设置中打开 Model 下拉菜单，即可直接选择已安装的模型。可下载的模型以灰色显示，同行提供 Download 按钮。初始化会准备 Ollama 和默认模型。
 - **Qwen 默认模型：** Apple Silicon 使用 Ollama MLX 模型 `qwen3.5:4b-nvfp4`，Intel 使用 `qwen2.5:0.5b`。Linloop 只从 Ollama 官方模型库下载模型。
 - **紧凑控件：** 播放和设置按钮与输入首行对齐。设置页替换编辑器。Preferences 默认折叠。
 - **纸张编辑器：** 使用纯净纸张和标准正文字体，输入与结果采用一致的 Markdown 文档样式。可在设置中选择 Cream（微暖）、White（白色）或 Dark（深色），默认使用微暖色纸张。
@@ -47,25 +47,25 @@ macOS 构建使用临时签名（ad-hoc signing），未经过 Apple 公证。�
 
 ## 配置本地 AI
 
-如果 Grammar 或 Refine 需要默认模型，而 Linloop 没有找到受支持的本地模型，设置会显示推荐模型和下载大小。点击 **Download default model** 下载模型，并在需要时安装 Ollama。配置完成后，Linloop 会使用该模型自动检查草稿。点击 **Not now** 可在下载开始前返回草稿。
+如果 Grammar 或 Refine 需要默认模型，而 Linloop 没有找到受支持的本地模型，设置会展开 Model 下拉菜单，并显示推荐模型和下载大小。点击 **Download default model** 下载模型，并在需要时安装 Ollama。配置完成后，Linloop 会使用该模型自动检查草稿。点击 **Not now** 可在下载开始前返回草稿。
 
 也可以直接从设置配置：
 
 1. 点击输入区旁的齿轮图标。
-2. 在 **Model** 列表中点击默认模型旁的 **Download**。Linloop 会在需要时安装 Ollama，并下载模型。
+2. 打开 **Model** 下拉菜单，点击默认模型旁的 **Download**。Linloop 会在需要时安装 Ollama，并下载模型。
 3. 等待 **Ready**。如果默认模型已安装，可在该行直接选用。Linloop 会复用已安装的运行环境和模型。
 
 安装时显示动态进度条。运行环境下载显示百分比和已下载大小，模型下载显示当前数据层的百分比和已下载大小。如果默认模型的设置中断，点击该行的 **Continue setup**。其他模型的下载中断时，点击该行的 **Resume download**。Linloop 保留运行环境的部分下载文件，并让 Ollama 继续下载缺少的模型数据。解压失败后会复用已校验的压缩包。解压先写入临时目录，不会将半成品当作已安装的运行环境。旧版 Linloop 安装的运行环境只有通过服务健康检查后才会复用。请保留 `local-ai` 目录以保留这些进度。
 
 Apple Silicon 的默认模型为 [Qwen3.5 4B NVFP4](https://ollama.com/library/qwen3.5:4b-nvfp4)，约 4.0 GB。Intel 的默认模型为 [Qwen2.5 0.5B](https://ollama.com/library/qwen2.5:0.5b)，约 398 MB。运行环境需要额外空间。下载需要联网，已安装模型在本地运行。
 
-运行 Grammar 或 Refine 时，如果缺少当前选用的模型，Linloop 会打开设置并保留草稿。按提示在 **Model** 列表中选择已安装的模型或下载模型。如果手动配置模型，完成后可以关闭设置并按 `Cmd+Enter` 重新检查草稿。
+运行 Grammar 或 Refine 时，如果缺少当前选用的模型，Linloop 会打开设置并保留草稿。按提示在 **Model** 下拉菜单中选择已安装的模型或下载模型。如果手动配置模型，完成后可以关闭设置并按 `Cmd+Enter` 重新检查草稿。
 
 ### 添加或切换模型
 
-1. 在设置的 **Model** 列表中查找模型。在 Apple Silicon 上，**Add model** 下方列出支持的较小 MLX 模型。在 Intel 上，可以通过 **Add model** 输入 Ollama 官方模型库中的其他名称。
+1. 打开设置中的 **Model** 下拉菜单。在 Apple Silicon 上，**Add model** 下方列出支持的较小 MLX 模型。在 Intel 上，可以通过 **Add model** 输入 Ollama 官方模型库中的其他名称。
 2. 点击模型同行或 **Add model** 表单中的 **Download**。下载完成后，该模型会成为可选项，当前选择仍然有效。
-3. 在列表中选择任意已安装的模型即可使用。Linloop 会立即保存选择。
+3. 选择已安装的模型即可使用。Linloop 会保存选择并收起下拉菜单。
 
 | Apple Silicon 可选模型 | 下载大小（约） |
 | --- | ---: |
@@ -135,7 +135,7 @@ bun run typecheck
 
 运行 `bun run verify:language` 可检查英语和法语的原生识别、短词、无重音符号的法语、Markdown 以及语言切换。
 
-运行 `bun run verify:local-ai` 可检查官方模型库限制、运行环境校验、独立的初始化与下载流程，以及已安装模型复用。运行 `bun run verify:resume` 可检查下载中断、服务端忽略 Range、解压不完整，以及解压失败后的压缩包复用。运行 `bun run verify:reuse` 可确认重复初始化不发出拉取请求。运行 `bun run verify:ai-settings` 可检查紧凑布局、初始化进度与重试、在列表中下载模型与直接选用已安装的模型，默认折叠的偏好设置、设置窗口四边拖动，以及模型缺失时的引导，包括默认模型下载确认和草稿自动重试。这些检查使用测试数据，不下载运行环境或模型。Mac 发布工作流在构建安装包前运行类型检查，以及本地 AI、恢复和复用检查。
+运行 `bun run verify:local-ai` 可检查官方模型库限制、运行环境校验、独立的初始化与下载流程，以及已安装模型复用。运行 `bun run verify:resume` 可检查下载中断、服务端忽略 Range、解压不完整，以及解压失败后的压缩包复用。运行 `bun run verify:reuse` 可确认重复初始化不发出拉取请求。运行 `bun run verify:ai-settings` 可检查紧凑布局、初始化进度与重试、通过下拉菜单下载和直接选择已安装的模型，默认折叠的偏好设置、设置窗口四边拖动，以及模型缺失时的引导，包括默认模型下载确认和草稿自动重试。这些检查使用测试数据，不下载运行环境或模型。Mac 发布工作流在构建安装包前运行类型检查，以及本地 AI、恢复和复用检查。
 
 检查 macOS 朗读功能：以下命令会播放简短语音样本，无需运行模型服务。
 

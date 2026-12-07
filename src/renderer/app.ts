@@ -556,7 +556,17 @@ document.getElementById("theme-modes").addEventListener("click", async event => 
 
 const aiStatusEl = document.getElementById("ai-status");
 const modelSettings = document.getElementById("model-settings") as HTMLFieldSetElement;
+const modelDropdown = document.getElementById("model-dropdown") as HTMLDetailsElement;
+const modelDropdownTrigger = document.getElementById("model-dropdown-trigger");
+const modelDropdownValue = document.getElementById("model-dropdown-value");
 const modelList = document.getElementById("model-list");
+
+modelDropdown.addEventListener("keydown", event => {
+  if (event.key !== "Escape" || !modelDropdown.open) return;
+  event.preventDefault();
+  modelDropdown.open = false;
+  modelDropdownTrigger.focus();
+});
 const modelStatus = document.getElementById("model-status");
 const addModelRow = document.getElementById("add-model-row");
 const addModel = document.getElementById("add-model");
@@ -682,7 +692,10 @@ function guideModelRecovery(state, focus) {
     control = modelRow(state.pendingModel || state.model)?.querySelector("button");
   }
   showFieldStatus(modelStatus, message);
-  if (focus && control) control.focus();
+  if (focus && control) {
+    modelDropdown.open = true;
+    control.focus();
+  }
 }
 
 async function refreshAIStatus(focusRecovery = false) {
@@ -691,6 +704,7 @@ async function refreshAIStatus(focusRecovery = false) {
     const state = await window.linloop.aiStatus();
     if (id !== aiStatusRequest) return;
     selectedModel = state.model;
+    modelDropdownValue.textContent = state.ready ? state.model : "Choose a model";
     aiStatusEl.textContent = state.message;
     modelSettings.disabled = aiWorking || state.busy;
     addModelRow.classList.toggle("hidden", !state.allowCustomModels);
@@ -721,9 +735,16 @@ function useChangedModel() {
 modelList.addEventListener("change", async event => {
   const choice = event.target.closest("input[name=selected-model]")?.value;
   if (!choice || aiWorking) return;
+  const request = settingsRequest;
   setAIWorking(true);
   try {
-    await window.linloop.setSettings({ model: choice });
+    const settings = await window.linloop.setSettings({ model: choice });
+    if (request === settingsRequest) {
+      modelDropdownValue.textContent = settings.model;
+      showFieldStatus(downloadStatus, "");
+      modelDropdown.open = false;
+      modelDropdownTrigger.focus();
+    }
     modelRecoveryRequest = null;
     showFieldStatus(modelStatus, "");
     useChangedModel();

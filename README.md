@@ -16,7 +16,7 @@ This project is a prototype. It supports English and French practice. It does no
 
 ## Features
 
-- **Model list:** Select an installed model in Settings. Models available for download appear in gray with a Download button in the same row. Initial setup prepares Ollama and the default model.
+- **Model dropdown:** Open the Model dropdown in Settings to select an installed model. Models available for download appear in gray with a Download button in the same row. Initial setup prepares Ollama and the default model.
 - **Qwen defaults:** Apple Silicon uses the Ollama MLX model `qwen3.5:4b-nvfp4`. Intel uses `qwen2.5:0.5b`. Linloop downloads models from the official Ollama library.
 - **Compact controls:** Playback and settings align with the first input line. Settings replace the editor. Preferences starts collapsed.
 - **Paper editor:** Write on plain paper with a standard text font. Input and results use the same Markdown document style. Select Cream, White, or Dark in settings. Cream is the default, with a faint warm tint.
@@ -47,25 +47,25 @@ The macOS builds use ad-hoc signatures. They do not have Apple notarization. Gat
 
 ## Set up local AI
 
-If Grammar or Refine needs the default model and Linloop finds no supported local models, Settings shows the recommended model and its download size. Select **Download default model** to install Ollama if needed and download the model. Linloop uses the model to check your draft automatically when setup finishes. Select **Not now** to return to your draft before the download starts.
+If Grammar or Refine needs the default model and Linloop finds no supported local models, Settings opens the Model dropdown and shows the recommended model and its download size. Select **Download default model** to install Ollama if needed and download the model. Linloop uses the model to check your draft automatically when setup finishes. Select **Not now** to return to your draft before the download starts.
 
 To set up from Settings directly:
 
 1. Select the gear icon beside the input.
-2. Under **Model**, select **Download** next to the default model to install Ollama if needed and download the model.
+2. Open the **Model** dropdown. Select **Download** next to the default model to install Ollama if needed and download the model.
 3. Wait for **Ready**. If the default model is already installed, its row has a selection control. Linloop reuses the installed runtime and model.
 
 Setup shows a live progress bar. Runtime downloads show the percentage and downloaded size. Model downloads show the current layer percentage and downloaded size. If setup stops, select **Continue setup** next to the default model. For an interrupted download of another model, select **Resume download** next to that model. Linloop keeps partial runtime downloads and asks Ollama to resume missing model data. A verified runtime archive is reused after an extraction failure. Extraction uses a temporary directory; incomplete files are not used as an installed runtime. A runtime from an older Linloop version is reused only after its service passes a health check. Keep the `local-ai` directory to retain this progress.
 
 On Apple Silicon, the default is [Qwen3.5 4B NVFP4](https://ollama.com/library/qwen3.5:4b-nvfp4), about 4.0 GB. On Intel, the default is [Qwen2.5 0.5B](https://ollama.com/library/qwen2.5:0.5b), about 398 MB. Allow additional space for the runtime. Downloads require an internet connection. Installed models run locally.
 
-If the selected model is missing when Grammar or Refine runs, Linloop opens Settings and keeps your draft. Follow the prompt to select an installed model or download one from the **Model** list. If you set up a model manually, you can close Settings and press `Cmd+Enter` to check your draft again.
+If the selected model is missing when Grammar or Refine runs, Linloop opens Settings and keeps your draft. Follow the prompt to select an installed model or download one from the **Model** dropdown. If you set up a model manually, you can close Settings and press `Cmd+Enter` to check your draft again.
 
 ### Add or switch a model
 
-1. In Settings, find the model under **Model**. On Apple Silicon, the **Add model** rows list the supported smaller MLX models. On Intel, use **Add model** to enter another official Ollama library name.
+1. Open the **Model** dropdown in Settings. On Apple Silicon, the **Add model** rows list the supported smaller MLX models. On Intel, use **Add model** to enter another official Ollama library name.
 2. Select **Download** in the model row or in the **Add model** form. Linloop adds the model to the installed choices when the download finishes. Your current selection stays active.
-3. Select any installed model in the list to use it. Linloop saves your choice immediately.
+3. Select an installed model to use it. Linloop saves your choice and closes the dropdown.
 
 | Apple Silicon download option | Approximate download size |
 | --- | ---: |
@@ -135,7 +135,7 @@ To check the input caret on launch, input focus during page loading and Dock act
 
 Run `bun run verify:language` to check native detection of English and French, short words, French without accents, Markdown, and language switches.
 
-Run `bun run verify:local-ai` for official-library restrictions, runtime checksums, separate setup and download flows, and installed-model reuse. Run `bun run verify:resume` for interrupted downloads, ignored Range requests, incomplete extraction, and archive reuse after extraction failure. Run `bun run verify:reuse` to confirm that repeat initialization sends no pull request. Run `bun run verify:ai-settings` for compact layout, initialization progress and retry, model downloads from the list and direct selection of installed models, collapsed preferences, four draggable settings margins, and missing-model recovery, including default model confirmation and automatic draft retry. These checks use fixtures and do not download runtimes or models. The Mac release workflow runs type checks and the local AI, resume, and reuse checks before building the installer.
+Run `bun run verify:local-ai` for official-library restrictions, runtime checksums, separate setup and download flows, and installed-model reuse. Run `bun run verify:resume` for interrupted downloads, ignored Range requests, incomplete extraction, and archive reuse after extraction failure. Run `bun run verify:reuse` to confirm that repeat initialization sends no pull request. Run `bun run verify:ai-settings` for compact layout, initialization progress and retry, downloads and direct selection of installed models from the model dropdown, collapsed preferences, four draggable settings margins, and missing-model recovery, including default model confirmation and automatic draft retry. These checks use fixtures and do not download runtimes or models. The Mac release workflow runs type checks and the local AI, resume, and reuse checks before building the installer.
 
 To check macOS speech, run the command below. It plays short speech samples. A model server is not necessary for this check.
 

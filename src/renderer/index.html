@@ -38,20 +38,25 @@
       <div id="settings" class="settings hidden">
         <header class="settings-header"><h1>Settings</h1><button id="settings-close" class="icon" aria-label="Close settings" title="Close">×</button></header>
         <fieldset id="model-settings" class="model-settings">
-          <legend>Model</legend>
+          <legend id="model-label">Model</legend>
           <div class="setup-row">Ollama <span id="ai-status" role="status" aria-live="polite">Checking…</span></div>
           <div id="model-status" class="field-status hidden" role="status"></div>
-          <ul id="model-list" class="model-list" aria-label="Models">
-            <li id="add-model-row" class="hidden">
-              <details id="add-model">
-                <summary>Add model</summary>
-                <form id="add-model-form" class="download-row">
-                  <input id="model-download" autocomplete="off" aria-label="Ollama library model" placeholder="qwen3:0.6b" required />
-                  <button class="action" type="submit">Download</button>
-                </form>
-              </details>
-            </li>
-          </ul>
+          <details id="model-dropdown" class="model-dropdown">
+            <summary id="model-dropdown-trigger" aria-labelledby="model-label model-dropdown-value">
+              <span id="model-dropdown-value">Choose a model</span>
+            </summary>
+            <ul id="model-list" class="model-list" aria-label="Models">
+              <li id="add-model-row" class="hidden">
+                <details id="add-model">
+                  <summary>Add model</summary>
+                  <form id="add-model-form" class="download-row">
+                    <input id="model-download" autocomplete="off" aria-label="Ollama library model" placeholder="qwen3:0.6b" required />
+                    <button class="action" type="submit">Download</button>
+                  </form>
+                </details>
+              </li>
+            </ul>
+          </details>
           <progress id="model-progress" class="hidden" aria-label="Model download progress"></progress>
           <div id="model-download-status" class="field-status hidden" role="status"></div>
         </fieldset>
