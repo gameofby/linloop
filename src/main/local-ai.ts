@@ -1,3 +1,5 @@
+const { ModelUnavailableError } = require("./model-unavailable");
+
 const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
@@ -165,7 +167,7 @@ class LocalAI {
       try { pendingModel = parseModel(pendingKey).model; } catch {}
     }
     return { ...selected, installed, ready: hasModel(models, selected.model),
-      defaultReady: hasModel(models, DEFAULT_MODEL), models, downloadOptions: DOWNLOAD_OPTIONS, busy: Boolean(this.busy),
+      defaultModel: DEFAULT_MODEL, defaultReady: hasModel(models, DEFAULT_MODEL), models, downloadOptions: DOWNLOAD_OPTIONS, busy: Boolean(this.busy),
       resumable, pendingModel, operation: this.installingModel,
       message: this.busy ? this.message : !installed ? "Not installed" : hasModel(models, DEFAULT_MODEL) ? "Ready" : "Default model needed" };
   }
@@ -242,7 +244,7 @@ class LocalAI {
     if (this.closed) throw new Error("Linloop is closing.");
     if (await this.models() !== null) return;
     const binary = this.ollamaBinary();
-    if (!binary) throw new Error("Open Settings and set up Ollama first.");
+    if (!binary) throw new ModelUnavailableError("Open Settings and set up Ollama first.");
     const privateBinary = binary.startsWith(this.root + path.sep);
     const server = this.launch(binary, ["serve"], { OLLAMA_HOST: this.host,
       ...(privateBinary ? { OLLAMA_MODELS: path.join(this.root, "models/ollama") } : {}) });
@@ -268,8 +270,10 @@ class LocalAI {
   async requireModel(value) {
     const selected = parseModel(value);
     await this.startRuntime();
-    if (!hasModel(availableModels(await this.models()), selected.model)) {
-      throw new Error("Download this model in Settings before selecting it.");
+    const entries = await this.models();
+    if (entries === null) throw new Error("Ollama is not ready. Open Settings and complete setup.");
+    if (!hasModel(availableModels(entries), selected.model)) {
+      throw new ModelUnavailableError("Download this model in Settings before selecting it.");
     }
     return selected.model;
   }

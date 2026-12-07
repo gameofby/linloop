@@ -18,7 +18,7 @@ This project is a prototype. It supports English and French practice. It does no
 
 - **Separate setup and models:** Initial setup prepares Ollama and the default model. Add other models separately, then select an installed model to use it. Existing installations and models are reused without another download.
 - **Qwen defaults:** Apple Silicon uses the Ollama MLX model `qwen3.5:4b-nvfp4`. Intel uses `qwen2.5:0.5b`. Linloop downloads models from the official Ollama library.
-- **Compact controls:** Playback and settings align with the first input line. Settings replace the editor; Add model and Preferences stay collapsed until opened.
+- **Compact controls:** Playback and settings align with the first input line. Settings replace the editor. Preferences starts collapsed. Add model opens when a model download needs attention.
 - **Paper editor:** Write on plain paper with a standard text font. Input and results use the same Markdown document style. Select Cream, White, or Dark in settings. Cream is the default, with a faint warm tint.
 - **Markdown:** Edit Markdown source in the input. Move focus out of the input to see formatted headings, lists, emphasis, and code. Click the formatted input to edit it again. Results, translations, notes, and the Grammar and Refine headings use rendered Markdown. Raw HTML stays as text. Links show their labels without navigation; images show their descriptions. Copy preserves the result source.
 - **Paragraph input:** Press Enter for a new line. After a 0.5-second pause, Linloop generates results below your writing. The window expands to show the initial **Generating…** status in full. Each request replaces the previous output; late responses from older requests do not replace current results. Long drafts and the paper can scroll.
@@ -54,6 +54,8 @@ The macOS builds use ad-hoc signatures. They do not have Apple notarization. Gat
 Setup shows a live progress bar. Runtime downloads show the percentage and downloaded size. Model downloads show the current layer percentage and downloaded size. If setup stops, open settings and select **Continue setup**. Linloop keeps partial runtime downloads and asks Ollama to resume missing model data. A verified runtime archive is reused after an extraction failure. Extraction uses a temporary directory; incomplete files are not used as an installed runtime. A runtime from an older Linloop version is reused only after its service passes a health check. Keep the `local-ai` directory to retain this progress.
 
 On Apple Silicon, the default is [Qwen3.5 4B NVFP4](https://ollama.com/library/qwen3.5:4b-nvfp4), about 4.0 GB. On Intel, the default is [Qwen2.5 0.5B](https://ollama.com/library/qwen2.5:0.5b), about 398 MB. Allow additional space for the runtime. Downloads require an internet connection. Installed models run locally.
+
+If the selected model is missing when Grammar or Refine runs, Linloop opens Settings and keeps your draft. Follow the prompt to select an installed model under **Model**, download one under **Add model**, or use the Ollama setup button. After the model is ready, close Settings and press `Cmd+Enter` to check your draft again.
 
 ### Add or switch a model
 
@@ -102,7 +104,7 @@ If the key combination is unavailable, the current shortcut stays active. To res
 
 On macOS, allow Accessibility access if the system requests it for the global shortcut.
 
-To move the window, drag the paper margin or a section heading. You can drag it between the Mac display and an extended display. An open hand shows where you can drag. A closed hand shows while you drag.
+To move the editor or Settings window, drag any of its four blank margins. You can also drag a section heading in the editor. You can drag it between the Mac display and an extended display. An open hand shows where you can drag. A closed hand shows while you drag.
 
 Select the gear icon to choose an installed model. Open **Preferences** for the shortcut, dictionary lookup option, or paper theme. Language detection is automatic for each input and for pronunciation. French input uses the selected local model and does not use the English dictionary or stored English word bank. Switch between English and French by writing in the other language. The input has no placeholder or trigger instructions below it.
 
@@ -129,7 +131,7 @@ To check the input caret on launch, input focus during page loading and Dock act
 
 Run `bun run verify:language` to check native detection of English and French, short words, French without accents, Markdown, and language switches.
 
-Run `bun run verify:local-ai` for official-library restrictions, runtime checksums, separate setup and download flows, and installed-model reuse. Run `bun run verify:resume` for interrupted downloads, ignored Range requests, incomplete extraction, and archive reuse after extraction failure. Run `bun run verify:reuse` to confirm that repeat initialization sends no pull request. Run `bun run verify:ai-settings` for compact layout, initialization progress and retry, independent model download and selection, and collapsed preferences. These checks use fixtures and do not download runtimes or models. The Mac release workflow runs type checks and the local AI, resume, and reuse checks before building the installer.
+Run `bun run verify:local-ai` for official-library restrictions, runtime checksums, separate setup and download flows, and installed-model reuse. Run `bun run verify:resume` for interrupted downloads, ignored Range requests, incomplete extraction, and archive reuse after extraction failure. Run `bun run verify:reuse` to confirm that repeat initialization sends no pull request. Run `bun run verify:ai-settings` for compact layout, initialization progress and retry, independent model download and selection, collapsed preferences, four draggable settings margins, and missing-model recovery. These checks use fixtures and do not download runtimes or models. The Mac release workflow runs type checks and the local AI, resume, and reuse checks before building the installer.
 
 To check macOS speech, run the command below. It plays short speech samples. A model server is not necessary for this check.
 
@@ -209,7 +211,7 @@ Release versions use Git tags and `package.json`.
 2. Push the commit and the tag. Use the tag that the script prints:
 
    ```bash
-   git push origin HEAD vX.Y.Z
+   git push origin HEAD:main vX.Y.Z
    ```
 
    Replace `vX.Y.Z` with the exact tag printed by the version command.

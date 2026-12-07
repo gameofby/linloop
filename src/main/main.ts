@@ -10,6 +10,7 @@ const {
 const store = require("./store");
 const ollama = require("./ollama");
 const localAI = require("./local-ai");
+const { ModelUnavailableError } = require("./model-unavailable");
 const speech = require("./speech");
 const dictionary = require("./dictionary");
 const { detectLanguage } = require("./language");
@@ -225,7 +226,13 @@ ipcMain.handle("refine-stream", async (event, payload) => {
     }
   };
   const bank = language === "fr" ? {} : store.itemsByKind();
-  const connection = await localAI.connection(settings.model);
+  let connection;
+  try {
+    connection = await localAI.connection(settings.model);
+  } catch (error) {
+    if (error instanceof ModelUnavailableError) return { modelUnavailable: true };
+    throw error;
+  }
   const request = (mode, section) => ollama.refineStream({
     ...connection,
     language,
@@ -239,6 +246,9 @@ ipcMain.handle("refine-stream", async (event, payload) => {
     request("grammar", "grammar"),
     request("refine", "refine"),
   ]);
+  if (responses.some(response => response.status === "rejected" && response.reason instanceof ModelUnavailableError)) {
+    return { modelUnavailable: true };
+  }
   const errors = responses.flatMap((response, index) => response.status === "rejected"
     ? [`${index === 0 ? "Grammar correction" : "Refine"}: ${response.reason?.message || "Could not finish. Try again."}`] : []);
   const grammar = responses[0].status === "fulfilled" ? responses[0].value : { results: [], learnings: [] };

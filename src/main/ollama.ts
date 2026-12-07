@@ -1,3 +1,5 @@
+const { ModelUnavailableError } = require("./model-unavailable");
+
 function stripJson(text) {
   let trimmed = String(text || "")
     .replace(/<think>[\s\S]*?<\/think>/gi, "")
@@ -165,7 +167,7 @@ async function resolveModel(host, preferred) {
   if (names.includes(preferred)) return preferred;
   const tagged = names.find((name) => name === `${preferred}:latest`);
   if (tagged) return tagged;
-  throw new Error("The selected model is not installed. Open Add model in Settings to download it.");
+  throw new ModelUnavailableError("The selected model is not installed. Open Add model in Settings to download it.");
 }
 
 async function chatRequest({ host, model, messages, stream, format, maxTokens = 1024 }) {
@@ -262,6 +264,8 @@ async function refineStream({ host, model, mode, text, bank, language = "en", di
 
   if (!response.ok) {
     const body = await response.text();
+    // The model can be removed after the installed-model check.
+    if (response.status === 404) await resolveModel(base, resolved);
     throw new Error(`Local AI ${response.status}: ${body.slice(0, 200)}`);
   }
   if (!response.body) throw new Error("Local AI returned an empty response stream.");

@@ -8,7 +8,7 @@ async function run() {
   const source = readFileSync("src/main/main.ts", "utf8");
   const handlers = new Map();
   const events = new Map();
-  const webContents = {};
+  const webContents = { isLoadingMainFrame: () => false, focus() {}, send() {} };
   let cursor = { x: 0, y: 0 };
   let bounds = { x: 300, y: 200, width: 720, height: 108 };
   const area = { x: 0, y: 0, width: 1920, height: 1080 };
@@ -17,6 +17,10 @@ async function run() {
     setAlwaysOnTop() {},
     setVisibleOnAllWorkspaces() {},
     loadFile() {},
+    isDestroyed: () => false,
+    show() {},
+    moveTop() {},
+    focus() {},
     on: (name, handler) => events.set(name, handler),
     getBounds: () => ({ ...bounds }),
     setPosition: (x, y) => { bounds = { ...bounds, x, y }; },
@@ -25,6 +29,7 @@ async function run() {
     app: {
       whenReady: () => Promise.resolve(),
       dock: { hide() {} },
+      focus() {},
       on() {},
     },
     BrowserWindow: function () { return window; },
@@ -57,7 +62,7 @@ async function run() {
   });
   // Wait for store initialization and window creation.
   await new Promise((resolve) => setImmediate(resolve));
-  const drag = (phase, sender = webContents) =>
+  const drag = (phase, sender: object = webContents) =>
     handlers.get("window-drag")({ sender }, phase);
 
   for (const [layout, x, y] of [

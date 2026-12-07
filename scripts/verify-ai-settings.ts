@@ -12,9 +12,6 @@ const models = [];
 const mlx = localAI.DOWNLOAD_OPTIONS.length > 0;
 const extra = mlx ? "qwen3.5:0.8b-nvfp4" : "qwen3:0.6b";
 const downloadControl = mlx ? "mlx-model-download" : "model-download";
-localAI.status = async model => ({ ...localAI.parseModel(model), installed,
-  ready: models.includes(model), defaultReady: models.includes(localAI.DEFAULT_MODEL), models: [...models], downloadOptions: localAI.DOWNLOAD_OPTIONS, busy: false,
-  message: installed ? "Ready" : "Not installed" });
 localAI.initialize = async report => {
   initialized++; report("Preparing Ollama…");
   await new Promise((resolve, reject) => { finish = resolve; fail = reject; });
@@ -25,7 +22,10 @@ localAI.downloadModel = async (model, report) => {
   await new Promise(resolve => { finish = resolve; });
   models.push(model);
 };
-localAI.requireModel = async model => { assert.ok(models.includes(model)); return model; };
+localAI.LocalAI.prototype.ollamaBinary = () => installed ? "/fixture/ollama" : undefined;
+localAI.LocalAI.prototype.models = async () => installed
+  ? models.map(name => ({ name, details: { runner: "mlx" } }))
+  : null;
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function until(check) {
   for (let n = 0; n < 200; n++) { if (await check()) return; await wait(25); }
@@ -97,7 +97,59 @@ async function run() {
   await until(() => js("document.getElementById('ai-status').textContent === 'Ready'"));
   assert.equal(initialized, 2, 'Reopening settings must not install again');
   assert.equal(await js("document.getElementById('ai-initialize').classList.contains('hidden')"), true);
-  console.log("PASS: compact aligned editor, separate settings view, collapsed preferences, reused installation, initialization retry, independent download and selection, and official-only model downloads");
+  await until(() => js("shell.classList.contains('settings-open') && settingsEl.getBoundingClientRect().bottom <= innerHeight"));
+  const dragTargets = await js(`(() => {
+    const rect = settingsEl.getBoundingClientRect();
+    const points = [[rect.left + 5, rect.top + rect.height / 2],
+      [rect.right - 5, rect.top + rect.height / 2],
+      [rect.left + rect.width / 2, rect.top + 5],
+      [rect.left + rect.width / 2, rect.bottom - 5]];
+    shell.setPointerCapture = () => {};
+    function check(target) {
+      const cursor = getComputedStyle(target).cursor;
+      target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 }));
+      const dragging = shell.classList.contains('dragging');
+      shell.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 }));
+      return [cursor, dragging];
+    }
+    return [...points.map(([x, y]) => check(document.elementFromPoint(x, y))),
+      ...[modelInput, document.querySelector('#preferences summary'), aiInitialize].map(check)];
+  })()`);
+  assert.deepEqual(dragTargets.slice(0, 4), Array.from({ length: 4 }, () => ["grab", true]),
+    "Each settings margin must start a drag and show an open hand");
+  assert.ok(dragTargets.slice(4).every(([, dragging]) => !dragging), "Settings controls must stay interactive");
+
+  await js("document.getElementById('settings-close').click()");
+  store.setSettings({ dictionaryFirst: false });
+  models.splice(models.indexOf(extra), 1);
+  const checkDraft = () => js("input.value = 'Keep this draft.'; runRefine()");
+  await checkDraft();
+  assert.equal(await js("shell.classList.contains('settings-open')"), true, "A missing model must open Settings");
+  assert.equal(await js("document.activeElement === modelInput"), true);
+  assert.match(await js("modelStatus.textContent"), /Select an installed model/);
+  assert.equal(await js("input.value"), "Keep this draft.");
+
+  await js("document.getElementById('settings-close').click()");
+  assert.equal(await js("document.activeElement === input"), true);
+  models.length = 0;
+  await checkDraft();
+  assert.equal(await js("document.getElementById('model-download-panel').open"), true);
+  assert.equal(await js(`document.activeElement.id`), downloadControl);
+  assert.equal(await js(`document.getElementById('${downloadControl}').value`), extra);
+  assert.match(await js("modelStatus.textContent"), /Download/);
+
+  await js("document.getElementById('settings-close').click()");
+  store.setSettings({ model: localAI.DEFAULT_MODEL });
+  await checkDraft();
+  assert.equal(await js("document.activeElement === aiInitialize"), true);
+  assert.match(await js("modelStatus.textContent"), /Get default model/);
+
+  await js("document.getElementById('settings-close').click()");
+  installed = false;
+  await checkDraft();
+  assert.equal(await js("document.activeElement === aiInitialize"), true);
+  assert.match(await js("modelStatus.textContent"), /Set up/);
+  console.log("PASS: compact aligned editor, separate settings view, collapsed preferences, reused installation, initialization retry, independent download and selection, official-only model downloads, four draggable settings margins, and missing-model recovery");
 }
 run().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => {
   fs.rmSync(dir, { recursive: true, force: true }); app.exit(process.exitCode || 0);

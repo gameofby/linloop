@@ -56,8 +56,10 @@ body {
 .icon,
 .dictionary,
 .status,
+.field-status,
 .list,
-.settings,
+progress,
+select,
 button,
 label,
 input {

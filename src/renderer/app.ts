@@ -283,6 +283,12 @@ async function runRefine() {
       }
     });
     if (id !== inflight) return;
+    if (data.modelUnavailable) {
+      resetAssist();
+      setStatus("Open Settings to select or download a model.");
+      await openSettings({ draftRequest: id });
+      return;
+    }
     if (data.dictionary) {
       resetAssist();
       renderDictionary(data.dictionary);
@@ -454,7 +460,7 @@ document.getElementById("hotkey-reset").addEventListener("click", () => {
 const shell = document.querySelector(".shell");
 let dragPointer = null;
 shell.addEventListener("pointerdown", (event) => {
-  if (event.button !== 0 || event.target.closest("input, textarea, button, label, .editor-content, .settings, .status, .list, .dictionary")) return;
+  if (event.button !== 0 || event.target.closest("input, textarea, button, label, select, summary, progress, .editor-content, .status, .field-status, .list, .dictionary")) return;
   event.preventDefault();
   shell.setPointerCapture(event.pointerId);
   dragPointer = event.pointerId;
@@ -481,13 +487,25 @@ function showFieldStatus(element, message) {
   element.textContent = message;
   element.classList.toggle("hidden", !message);
 }
+let settingsRequest = 0;
+let recoveringModel = false;
 function closeSettings() {
+  ++settingsRequest;
+  recoveringModel = false;
   settingsEl.classList.add("hidden");
   shell.classList.remove("settings-open");
-  resize();
+  editInput();
 }
-document.getElementById("gear").addEventListener("click", async () => {
+async function openSettings({ draftRequest } = {}) {
+  const request = ++settingsRequest;
+  if (draftRequest != null && shell.classList.contains("settings-open")) {
+    recoveringModel = true;
+    await refreshAIStatus(true);
+    return;
+  }
   const settings = await window.linloop.getSettings();
+  if (request !== settingsRequest || (draftRequest != null && draftRequest !== inflight)) return;
+  recoveringModel = draftRequest != null;
   hotkeyInput.value = settings.hotkey;
   updateHotkeyHint(settings.hotkey);
   showFieldStatus(hotkeyHint, "");
@@ -496,11 +514,12 @@ document.getElementById("gear").addEventListener("click", async () => {
   settingsEl.classList.remove("hidden");
   shell.classList.add("settings-open");
   settingsEl.querySelectorAll("details").forEach(details => { details.open = false; });
-  showFieldStatus(modelStatus, "");
+  showFieldStatus(modelStatus, recoveringModel ? "Select or download a model to use Grammar and Refine." : "");
   showFieldStatus(downloadStatus, "");
   resize();
-  await refreshAIStatus();
-});
+  await refreshAIStatus(recoveringModel);
+}
+document.getElementById("gear").addEventListener("click", () => openSettings());
 document.getElementById("settings-close").addEventListener("click", closeSettings);
 settingsEl.querySelectorAll("details").forEach(details => details.addEventListener("toggle", resize));
 
@@ -539,6 +558,7 @@ const modelStatus = document.getElementById("model-status");
 const downloadInput = document.getElementById("model-download");
 const downloadSelect = document.getElementById("mlx-model-download") as HTMLSelectElement;
 const downloadButton = document.getElementById("ai-download");
+const downloadPanel = document.getElementById("model-download-panel");
 const downloadStatus = document.getElementById("model-download-status");
 let aiWorking = false;
 let aiStatusRequest = 0;
@@ -554,7 +574,28 @@ function setAIWorking(working) {
   downloadButton.disabled = true;
 }
 
-async function refreshAIStatus() {
+function guideModelRecovery(state, downloadControl, focus) {
+  let message;
+  let control;
+  if (state.ready) {
+    message = "The selected model is ready. Close Settings and press Command+Return to try again.";
+  } else if (state.models.length) {
+    message = "Select an installed model in Model, or download one.";
+    control = modelInput;
+  } else if (!state.installed || state.model === state.defaultModel) {
+    message = `Select ${aiInitialize.textContent} to get the default model.`;
+    control = aiInitialize;
+  } else {
+    message = "Download a model in Add model, then select it in Model.";
+    downloadPanel.open = true;
+    if (focus && !state.pendingModel) downloadControl.value = state.model;
+    control = downloadControl;
+  }
+  showFieldStatus(modelStatus, message);
+  if (focus && control && !control.disabled) control.focus();
+}
+
+async function refreshAIStatus(focusRecovery = false) {
   const id = ++aiStatusRequest;
   try {
     const settings = await window.linloop.getSettings();
@@ -587,7 +628,7 @@ async function refreshAIStatus() {
     if (state.pendingModel && !aiWorking) {
       if (!useDownloadSelect || downloadOptions.some(option => option.name === state.pendingModel)) {
         (useDownloadSelect ? downloadSelect : downloadInput).value = state.pendingModel;
-        document.getElementById("model-download-panel").open = true;
+        downloadPanel.open = true;
         if (!downloadStatus.textContent) showFieldStatus(downloadStatus, "Download interrupted. Select Download to continue.");
       }
     }
@@ -599,6 +640,7 @@ async function refreshAIStatus() {
     downloadSelect.disabled = !useDownloadSelect || aiWorking || !state.installed;
     downloadButton.disabled = aiWorking || !state.installed;
     aiInitialize.disabled = aiWorking || state.busy;
+    if (recoveringModel) guideModelRecovery(state, useDownloadSelect ? downloadSelect : downloadInput, focusRecovery);
   } catch (error) {
     aiStatusEl.textContent = error.message;
     aiInitialize.classList.remove("hidden");
@@ -618,6 +660,7 @@ modelInput.addEventListener("change", async () => {
   try {
     const settings = await window.linloop.setSettings({ model: choice });
     selectedModel = settings.model;
+    recoveringModel = false;
     showFieldStatus(modelStatus, "");
     useChangedModel();
   } catch (error) {
@@ -659,7 +702,8 @@ downloadButton.addEventListener("click", async () => {
   setAIWorking(true);
   try {
     await window.linloop.downloadModel(model);
-    showFieldStatus(downloadStatus, "Downloaded. Select it in Model to use it.");
+    const current = model === selectedModel || model === `${selectedModel}:latest`;
+    showFieldStatus(downloadStatus, current ? "Downloaded." : "Downloaded. Select it in Model to use it.");
     await refreshAIStatus();
   } catch (error) { showFieldStatus(downloadStatus, error.message); }
   finally { setAIWorking(false); updateDownloadProgress("download-progress", "", false); await refreshAIStatus(); resize(); }
@@ -669,10 +713,7 @@ window.linloop.getSettings().then(settings => {
   updateHotkeyHint(settings.hotkey);
 });
 
-window.linloop.onFocusInput(() => {
-  closeSettings();
-  editInput();
-});
+window.linloop.onFocusInput(closeSettings);
 
 updateSpeechControls();
 resize();
