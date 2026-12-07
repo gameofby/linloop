@@ -460,7 +460,7 @@ document.getElementById("hotkey-reset").addEventListener("click", () => {
 const shell = document.querySelector(".shell");
 let dragPointer = null;
 shell.addEventListener("pointerdown", (event) => {
-  if (event.button !== 0 || event.target.closest("input, textarea, button, label, select, summary, progress, .editor-content, .status, .field-status, .list, .dictionary")) return;
+  if (event.button !== 0 || event.target.closest("input, textarea, button, label, select, summary, progress, .editor-content, .status, .field-status, .model-list, .list, .dictionary")) return;
   event.preventDefault();
   shell.setPointerCapture(event.pointerId);
   dragPointer = event.pointerId;
@@ -555,112 +555,160 @@ document.getElementById("theme-modes").addEventListener("click", async event => 
 });
 
 const aiStatusEl = document.getElementById("ai-status");
-const aiInitialize = document.getElementById("ai-initialize");
-const setupLater = document.getElementById("setup-later");
-setupLater.addEventListener("click", closeSettings);
-const modelInput = document.getElementById("model");
+const modelSettings = document.getElementById("model-settings") as HTMLFieldSetElement;
+const modelList = document.getElementById("model-list");
 const modelStatus = document.getElementById("model-status");
-const downloadInput = document.getElementById("model-download");
-const downloadSelect = document.getElementById("mlx-model-download") as HTMLSelectElement;
-const downloadButton = document.getElementById("ai-download");
-const downloadPanel = document.getElementById("model-download-panel");
+const addModelRow = document.getElementById("add-model-row");
+const addModel = document.getElementById("add-model");
+const availableHeading = document.createElement("li");
+availableHeading.className = "model-list-heading";
+availableHeading.textContent = "Add model";
+const downloadInput = document.getElementById("model-download") as HTMLInputElement;
 const downloadStatus = document.getElementById("model-download-status");
+
+function modelAction(text, className = "action") {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = className;
+  button.textContent = text;
+  return button;
+}
+
+const aiInitialize = modelAction("Download");
+const setupLater = modelAction("Not now", "action ghost hidden");
+aiInitialize.id = "ai-initialize";
+setupLater.id = "setup-later";
+const defaultActions = document.createElement("div");
+defaultActions.className = "model-actions";
+defaultActions.append(setupLater, aiInitialize);
+setupLater.addEventListener("click", closeSettings);
+
 let aiWorking = false;
 let aiStatusRequest = 0;
 let selectedModel = "";
 
 function setAIWorking(working) {
   aiWorking = working;
-  if (!working) return;
-  aiInitialize.disabled = true;
-  modelInput.disabled = true;
-  downloadInput.disabled = true;
-  downloadSelect.disabled = true;
-  downloadButton.disabled = true;
+  if (working) modelSettings.disabled = true;
 }
 
-function guideModelRecovery(state, downloadControl, focus) {
+function modelKey(name) {
+  return name.includes(":") ? name : `${name}:latest`;
+}
+
+function modelRow(name) {
+  const key = modelKey(name);
+  return [...modelList.children].find(row => row.dataset.model === key);
+}
+
+function renderModelList(state) {
+  const focus = document.activeElement.closest(".model-row");
+  const entries = new Map(state.models.map(name => [modelKey(name), { name, installed: true }]));
+  for (const model of [
+    { name: state.defaultModel, size: state.defaultModelSize },
+    ...state.downloadOptions,
+    { name: state.model },
+    { name: state.pendingModel },
+  ]) {
+    if (model.name && !entries.has(modelKey(model.name))) entries.set(modelKey(model.name), model);
+  }
+
+  const rows = [];
+  const defaultKey = modelKey(state.defaultModel);
+  let hasAvailableHeading = false;
+  for (const [key, entry] of entries) {
+    const row = document.createElement("li");
+    row.className = entry.installed ? "model-row" : "model-row available";
+    row.dataset.model = key;
+    const name = document.createElement("span");
+    name.className = "model-name";
+    name.textContent = entry.name;
+    if (entry.installed) {
+      const choice = document.createElement("label");
+      choice.className = "model-choice";
+      const radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = "selected-model";
+      radio.value = entry.name;
+      radio.checked = key === modelKey(state.model);
+      choice.append(radio, name);
+      row.append(choice);
+    } else {
+      if (entry.size) {
+        const size = document.createElement("span");
+        size.className = "model-size";
+        size.textContent = entry.size;
+        name.append(size);
+      }
+      row.append(name);
+      if (key === defaultKey) {
+        row.append(defaultActions);
+      } else {
+        if (!state.allowCustomModels && !hasAvailableHeading) {
+          rows.push(availableHeading);
+          hasAvailableHeading = true;
+        }
+        const label = state.pendingModel && key === modelKey(state.pendingModel) ? "Resume download" : "Download";
+        const button = modelAction(label);
+        button.dataset.download = entry.name;
+        button.setAttribute("aria-label", `${label} ${entry.name}`);
+        button.disabled = !state.installed;
+        row.append(button);
+      }
+    }
+    rows.push(row);
+  }
+  modelList.replaceChildren(...rows, addModelRow);
+  if (focus) modelRow(focus.dataset.model)?.querySelector("input, button:not(.hidden)")?.focus();
+}
+
+function guideModelRecovery(state, focus) {
   let message;
   let control;
   if (state.ready) {
     message = "The selected model is ready. Close Settings and press Command+Return to try again.";
   } else if (state.models.length) {
-    message = "Select an installed model in Model, or download one.";
-    control = modelInput;
+    message = "Select an installed model, or download a model from the list.";
+    control = modelList.querySelector("input");
   } else if (defaultSetupRequest != null) {
     message = `Download ${state.defaultModel} (about ${state.defaultModelSize}) to check this draft. After setup, Linloop will check it automatically.`;
     if (!state.installed) message += " Setup also downloads Ollama.";
     control = aiInitialize;
-  } else if (!state.installed || state.model === state.defaultModel) {
-    message = `Select ${aiInitialize.textContent} to get the default model.`;
+  } else if (!state.installed) {
+    message = "Download the default model to set up Ollama.";
     control = aiInitialize;
   } else {
-    message = "Download a model in Add model, then select it in Model.";
-    downloadPanel.open = true;
-    if (focus && !state.pendingModel) downloadControl.value = state.model;
-    control = downloadControl;
+    message = "Download a model from the list, then select it.";
+    control = modelRow(state.pendingModel || state.model)?.querySelector("button");
   }
   showFieldStatus(modelStatus, message);
-  if (focus && control && !control.disabled) control.focus();
+  if (focus && control) control.focus();
 }
 
 async function refreshAIStatus(focusRecovery = false) {
   const id = ++aiStatusRequest;
   try {
-    const settings = await window.linloop.getSettings();
-    const state = await window.linloop.aiStatus(settings.model);
+    const state = await window.linloop.aiStatus();
     if (id !== aiStatusRequest) return;
-    selectedModel = settings.model;
-    modelInput.replaceChildren();
-    for (const name of state.models) {
-      const option = document.createElement("option");
-      option.value = name; option.textContent = name;
-      modelInput.append(option);
-    }
-    const selected = [...modelInput.options].find(option => option.value === settings.model || option.value === `${settings.model}:latest`);
-    if (selected) modelInput.value = selected.value;
-    else {
-      const option = document.createElement("option");
-      option.value = ""; option.textContent = "No model selected"; option.disabled = true; option.selected = true;
-      modelInput.prepend(option);
-    }
+    selectedModel = state.model;
     aiStatusEl.textContent = state.message;
-    const downloadOptions = state.downloadOptions || [];
-    const useDownloadSelect = downloadOptions.length > 0;
-    downloadSelect.classList.toggle("hidden", !useDownloadSelect);
-    downloadInput.classList.toggle("hidden", useDownloadSelect);
-    if (useDownloadSelect && !downloadSelect.options.length) {
-      for (const { name, size } of downloadOptions) {
-        downloadSelect.add(new Option(`${name} · ${size}`, name));
-      }
-    }
-    if (state.pendingModel && !aiWorking) {
-      if (!useDownloadSelect || downloadOptions.some(option => option.name === state.pendingModel)) {
-        (useDownloadSelect ? downloadSelect : downloadInput).value = state.pendingModel;
-        downloadPanel.open = true;
-        if (!downloadStatus.textContent) showFieldStatus(downloadStatus, "Download interrupted. Select Download to continue.");
-      }
-    }
-    if (state.busy) updateDownloadProgress(state.operation === "initialize" ? "setup-progress" : "download-progress", state.message);
-    aiInitialize.classList.toggle("hidden", state.installed && state.defaultReady);
-    aiInitialize.textContent = state.resumable ? "Continue setup" : state.installed ? "Get default model" : "Set up";
-    modelInput.disabled = aiWorking || !state.models.length;
-    downloadInput.disabled = useDownloadSelect || aiWorking || !state.installed;
-    downloadSelect.disabled = !useDownloadSelect || aiWorking || !state.installed;
-    downloadButton.disabled = aiWorking || !state.installed;
-    aiInitialize.disabled = aiWorking || state.busy;
+    modelSettings.disabled = aiWorking || state.busy;
+    addModelRow.classList.toggle("hidden", !state.allowCustomModels);
+    downloadInput.disabled = !state.installed;
+    addModel.querySelector("button").disabled = !state.installed;
     defaultSetupRequest = !state.ready && !state.models.length && !state.pendingModel
       && state.model === state.defaultModel ? modelRecoveryRequest : null;
-    const offerDefaultSetup = defaultSetupRequest != null && !aiInitialize.disabled;
+    const offerDefaultSetup = defaultSetupRequest != null && !modelSettings.disabled;
     setupLater.classList.toggle("hidden", !offerDefaultSetup);
-    if (offerDefaultSetup && !state.resumable) aiInitialize.textContent = "Download default model";
-    if (modelRecoveryRequest != null) {
-      guideModelRecovery(state, useDownloadSelect ? downloadSelect : downloadInput, focusRecovery);
-    }
+    aiInitialize.textContent = state.resumable ? "Continue setup" : offerDefaultSetup ? "Download default model" : "Download";
+    aiInitialize.setAttribute("aria-label", state.resumable ? "Continue setup" : `Download default model ${state.defaultModel}`);
+    renderModelList(state);
+    if (state.busy) updateDownloadProgress(state.message);
+    if (modelRecoveryRequest != null) guideModelRecovery(state, focusRecovery);
   } catch (error) {
+    if (id !== aiStatusRequest) return;
     aiStatusEl.textContent = error.message;
-    aiInitialize.classList.remove("hidden");
-    modelInput.disabled = true;
+    modelSettings.disabled = true;
   }
   resize();
 }
@@ -670,23 +718,22 @@ function useChangedModel() {
   resetAssist();
   if (input.value.trim()) schedule();
 }
-modelInput.addEventListener("change", async () => {
-  const choice = modelInput.value;
+modelList.addEventListener("change", async event => {
+  const choice = event.target.closest("input[name=selected-model]")?.value;
+  if (!choice || aiWorking) return;
   setAIWorking(true);
   try {
-    const settings = await window.linloop.setSettings({ model: choice });
-    selectedModel = settings.model;
+    await window.linloop.setSettings({ model: choice });
     modelRecoveryRequest = null;
     showFieldStatus(modelStatus, "");
     useChangedModel();
   } catch (error) {
-    modelInput.value = selectedModel;
     showFieldStatus(modelStatus, error.message);
   } finally { setAIWorking(false); await refreshAIStatus(); }
   resize();
 });
-function updateDownloadProgress(id, message, active = true) {
-  const bar = document.getElementById(id) as HTMLProgressElement;
+function updateDownloadProgress(message, active = true) {
+  const bar = document.getElementById("model-progress") as HTMLProgressElement;
   if (!bar) return;
   bar.classList.toggle("hidden", !active);
   const percent = /(\d+)%/.exec(message);
@@ -694,9 +741,8 @@ function updateDownloadProgress(id, message, active = true) {
   else bar.removeAttribute("value");
 }
 window.linloop.onAIProgress(progress => {
-  updateDownloadProgress(progress.action === "initialize" ? "setup-progress" : "download-progress", progress.message);
-  if (progress.action === "initialize") aiStatusEl.textContent = progress.message;
-  else showFieldStatus(downloadStatus, progress.message);
+  updateDownloadProgress(progress.message);
+  showFieldStatus(downloadStatus, `${progress.model}: ${progress.message}`);
   resize();
 });
 aiInitialize.addEventListener("click", async () => {
@@ -704,15 +750,16 @@ aiInitialize.addEventListener("click", async () => {
   const draftRequest = defaultSetupRequest;
   setAIWorking(true);
   setupLater.classList.add("hidden");
+  showFieldStatus(downloadStatus, "");
   let ready = false;
   let failure = "";
   try { ready = (await window.linloop.initializeAI()).ready; }
   catch (error) { failure = error.message; }
   finally {
     setAIWorking(false);
-    updateDownloadProgress("setup-progress", "", false);
+    updateDownloadProgress("", false);
+    showFieldStatus(downloadStatus, failure);
     await refreshAIStatus();
-    if (failure) aiStatusEl.textContent = failure;
   }
   if (!ready || draftRequest == null || draftRequest !== inflight) return;
   if (shell.classList.contains("settings-open")) {
@@ -721,17 +768,31 @@ aiInitialize.addEventListener("click", async () => {
   }
   runRefine();
 });
-downloadButton.addEventListener("click", async () => {
-  const model = (downloadSelect.classList.contains("hidden") ? downloadInput : downloadSelect).value.trim();
+async function downloadModel(model) {
   if (aiWorking || !model) return;
   setAIWorking(true);
+  showFieldStatus(downloadStatus, "");
+  let downloaded = false;
   try {
     await window.linloop.downloadModel(model);
-    const current = model === selectedModel || model === `${selectedModel}:latest`;
-    showFieldStatus(downloadStatus, current ? "Downloaded." : "Downloaded. Select it in Model to use it.");
-    await refreshAIStatus();
+    downloaded = true;
+    const current = modelKey(model) === modelKey(selectedModel);
+    showFieldStatus(downloadStatus, current ? `${model} downloaded.` : `${model} downloaded. Select it to use it.`);
   } catch (error) { showFieldStatus(downloadStatus, error.message); }
-  finally { setAIWorking(false); updateDownloadProgress("download-progress", "", false); await refreshAIStatus(); resize(); }
+  finally {
+    setAIWorking(false);
+    updateDownloadProgress("", false);
+    await refreshAIStatus();
+  }
+  return downloaded;
+}
+modelList.addEventListener("click", event => {
+  const button = event.target.closest("button[data-download]");
+  if (button) downloadModel(button.dataset.download);
+});
+document.getElementById("add-model-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (await downloadModel(downloadInput.value.trim())) downloadInput.value = "";
 });
 window.linloop.getSettings().then(settings => {
   applyTheme(settings.theme);

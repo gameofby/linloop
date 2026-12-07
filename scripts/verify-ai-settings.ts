@@ -11,7 +11,7 @@ let initialized = 0, downloads = 0, installed = false;
 const models = [];
 const mlx = localAI.DOWNLOAD_OPTIONS.length > 0;
 const extra = mlx ? "qwen3.5:0.8b-nvfp4" : "qwen3:0.6b";
-const downloadControl = mlx ? "mlx-model-download" : "model-download";
+const custom = "fixture-model:latest";
 localAI.initialize = async report => {
   initialized++; report("Preparing Ollama…");
   await new Promise((resolve, reject) => { finish = resolve; fail = reject; });
@@ -19,7 +19,7 @@ localAI.initialize = async report => {
 };
 localAI.downloadModel = async (model, report) => {
   downloads++; report("Downloading… 25%");
-  await new Promise(resolve => { finish = resolve; });
+  await new Promise((resolve, reject) => { finish = resolve; fail = reject; });
   models.push(model);
 };
 localAI.LocalAI.prototype.ollamaBinary = () => installed ? "/fixture/ollama" : undefined;
@@ -56,47 +56,67 @@ async function run() {
   await until(() => initialized === 1);
   await js("document.getElementById('ai-initialize').click()");
   assert.equal(initialized, 1);
-  assert.equal(await js("document.getElementById('setup-progress').classList.contains('hidden')"), false);
-  assert.equal(await js("document.getElementById('setup-progress').hasAttribute('value')"), false);
-  fs.writeFileSync(path.join(out, "setup-progress.png"), (await win.capturePage()).toPNG());
+  assert.equal(await js("document.getElementById('model-progress').classList.contains('hidden')"), false);
+  assert.equal(await js("document.getElementById('model-progress').hasAttribute('value')"), false);
+  fs.writeFileSync(path.join(out, "model-progress.png"), (await win.capturePage()).toPNG());
   fail(new Error("Connection interrupted. Retry setup."));
-  await until(() => js("document.getElementById('ai-status').textContent.includes('Connection interrupted')"));
+  await until(() => js("downloadStatus.textContent.includes('Connection interrupted')"));
   await js("document.getElementById('ai-initialize').click()");
   await until(() => initialized === 2);
   finish();
-  await until(() => js("document.getElementById('ai-initialize').classList.contains('hidden')"));
+  await until(() => js("!aiInitialize.isConnected && !modelSettings.disabled"));
   assert.equal(store.getSettings().model, localAI.DEFAULT_MODEL);
-  assert.equal(await js("document.getElementById('model').value"), localAI.DEFAULT_MODEL);
+  const choice = model => `modelRow(${JSON.stringify(model)}).querySelector('input')`;
+  const download = model => `modelRow(${JSON.stringify(model)}).querySelector('button')`;
+  assert.equal(await js(`${choice(localAI.DEFAULT_MODEL)}.checked`), true);
   await wait(100); fs.writeFileSync(path.join(out, "compact-settings.png"), (await win.capturePage()).toPNG());
-  if (mlx) {
-    assert.equal(await js("document.getElementById('model-download').classList.contains('hidden')"), true);
-    const choices = await js("[...document.getElementById('mlx-model-download').options].map(o => [o.value, o.text])");
-    assert.deepEqual(choices, localAI.DOWNLOAD_OPTIONS.map(({name, size}) => [name, `${name} · ${size}`]));
-  }
-  await js(`document.getElementById('model-download-panel').open = true;
-    document.getElementById('${downloadControl}').value = '${extra}'; document.getElementById('ai-download').click()`);
+  assert.equal(await js("addModelRow.classList.contains('hidden')"), mlx);
+  assert.equal(await js("availableHeading.isConnected"), mlx);
+  assert.equal(await js(`modelRow('${extra}').classList.contains('available')`), true);
+  assert.equal(await js(`getComputedStyle(modelRow('${extra}')).color !== getComputedStyle(modelRow('${localAI.DEFAULT_MODEL}')).color`), true);
+  assert.equal(await js(`${download(extra)}.textContent`), "Download");
+  await js(`${download(extra)}.click()`);
   await until(() => downloads === 1);
   assert.equal(initialized, 2, 'Adding a model must not initialize Ollama again');
   assert.equal(store.getSettings().model, localAI.DEFAULT_MODEL, 'Downloading must not switch the model');
-  assert.equal(await js("document.getElementById('model-download-status').textContent"), "Downloading… 25%");
-  assert.equal(await js("document.getElementById('download-progress').value"), 25);
-  fs.writeFileSync(path.join(out, "download-progress.png"), (await win.capturePage()).toPNG());
-  assert.equal(await js("document.getElementById('download-progress').classList.contains('hidden')"), false);
+  assert.equal(await js("downloadStatus.textContent"), `${extra}: Downloading… 25%`);
+  assert.equal(await js("document.getElementById('model-progress').value"), 25);
+  fs.writeFileSync(path.join(out, "model-progress.png"), (await win.capturePage()).toPNG());
+  assert.equal(await js("document.getElementById('model-progress').classList.contains('hidden')"), false);
   finish();
-  await until(() => js(`[...document.getElementById('model').options].some(o => o.value === '${extra}')
-    && !document.getElementById('model').disabled`));
+  await until(() => js(`${choice(extra)} !== null && !modelSettings.disabled`));
+  assert.equal(await js(`modelRow('${extra}').querySelector('button')`), null);
+  assert.equal(await js(`modelRow('${extra}').classList.contains('available')`), false);
   assert.equal(store.getSettings().model, localAI.DEFAULT_MODEL);
-  await js(`document.getElementById('model').value = '${extra}'; document.getElementById('model').dispatchEvent(new Event('change'))`);
+  await js(`${choice(extra)}.click()`);
   await until(() => store.getSettings().model === extra);
-  await until(() => js("!document.getElementById('model').disabled"));
+  await until(() => js(`${choice(extra)}.checked && !modelSettings.disabled`));
   assert.equal(initialized, 2); assert.equal(downloads, 1);
+  if (!mlx) {
+    await js(`addModel.open = true; downloadInput.value = '${custom}';
+      document.getElementById('add-model-form').requestSubmit()`);
+    await until(() => downloads === 2);
+    finish();
+    await until(() => js(`modelRow('${custom}')?.querySelector('input') != null && !modelSettings.disabled`));
+    assert.equal(await js("downloadInput.value"), "");
+    assert.equal(store.getSettings().model, extra);
+    models.splice(models.indexOf(custom), 1);
+  }
+  const resume = mlx ? "qwen3.5:2b-nvfp4" : "qwen3:1.7b";
+  const pending = path.join(dir, "local-ai", "pending.json");
+  fs.mkdirSync(path.dirname(pending), { recursive: true });
+  fs.writeFileSync(pending, JSON.stringify({ key: resume }));
+  await js("refreshAIStatus()");
+  assert.equal(await js(`${download(resume)}.textContent`), "Resume download");
+  fs.unlinkSync(pending);
+  const completedDownloads = downloads;
   await assert.rejects(js("window.linloop.downloadModel('user/model')"), /Ollama library/);
   if (mlx) await assert.rejects(js("window.linloop.downloadModel('qwen2.5:0.5b')"), /Ollama MLX/);
-  assert.equal(downloads, 1, 'Namespaced third-party models must be rejected before download');
+  assert.equal(downloads, completedDownloads, 'Namespaced third-party models must be rejected before download');
   await js("document.getElementById('settings-close').click(); document.getElementById('gear').click()");
   await until(() => js("document.getElementById('ai-status').textContent === 'Ready'"));
   assert.equal(initialized, 2, 'Reopening settings must not install again');
-  assert.equal(await js("document.getElementById('ai-initialize').classList.contains('hidden')"), true);
+  assert.equal(await js("aiInitialize.isConnected"), false);
   await until(() => js("shell.classList.contains('settings-open') && settingsEl.getBoundingClientRect().bottom <= innerHeight"));
   const dragTargets = await js(`(() => {
     const rect = settingsEl.getBoundingClientRect();
@@ -113,7 +133,7 @@ async function run() {
       return [cursor, dragging];
     }
     return [...points.map(([x, y]) => check(document.elementFromPoint(x, y))),
-      ...[modelInput, document.querySelector('#preferences summary'), aiInitialize].map(check)];
+      ...[modelList.querySelector('input'), document.querySelector('#preferences summary'), modelList.querySelector('button')].map(check)];
   })()`);
   assert.deepEqual(dragTargets.slice(0, 4), Array.from({ length: 4 }, () => ["grab", true]),
     "Each settings margin must start a drag and show an open hand");
@@ -125,7 +145,7 @@ async function run() {
   const checkDraft = () => js("input.value = 'Keep this draft.'; runRefine()");
   await checkDraft();
   assert.equal(await js("shell.classList.contains('settings-open')"), true, "A missing model must open Settings");
-  assert.equal(await js("document.activeElement === modelInput"), true);
+  assert.equal(await js("document.activeElement === modelList.querySelector('input')"), true);
   assert.match(await js("modelStatus.textContent"), /Select an installed model/);
   assert.equal(await js("input.value"), "Keep this draft.");
 
@@ -133,9 +153,7 @@ async function run() {
   assert.equal(await js("document.activeElement === input"), true);
   models.length = 0;
   await checkDraft();
-  assert.equal(await js("document.getElementById('model-download-panel').open"), true);
-  assert.equal(await js(`document.activeElement.id`), downloadControl);
-  assert.equal(await js(`document.getElementById('${downloadControl}').value`), extra);
+  assert.equal(await js(`document.activeElement === ${download(extra)}`), true);
   assert.match(await js("modelStatus.textContent"), /Download/);
 
   await js("document.getElementById('settings-close').click()");
@@ -161,10 +179,10 @@ async function run() {
   };
   await js("aiInitialize.click()");
   await until(() => initialized === 3);
-  assert.equal(await js("document.getElementById('setup-progress').classList.contains('hidden')"), false);
+  assert.equal(await js("document.getElementById('model-progress').classList.contains('hidden')"), false);
   assert.equal(requests.length, 0, "The draft must wait until setup succeeds");
   fail(new Error("Download interrupted. Try again."));
-  await until(() => js("document.getElementById('ai-status').textContent.includes('Download interrupted')"));
+  await until(() => js("downloadStatus.textContent.includes('Download interrupted')"));
   assert.equal(await js("shell.classList.contains('settings-open')"), true);
   assert.equal(requests.length, 0);
   await js("aiInitialize.click()");
@@ -175,7 +193,7 @@ async function run() {
   assert.equal(await js("input.value"), "Keep this draft.");
   assert.equal(store.getSettings().model, localAI.DEFAULT_MODEL);
   assert.deepEqual(requests, ["grammar", "refine"].map(mode => ({ mode, text: "Keep this draft.", model: localAI.DEFAULT_MODEL })));
-  console.log("PASS: settings controls, drag margins, model recovery, download confirmation and decline, setup retry, and automatic draft retry");
+  console.log("PASS: model list, row downloads, direct selection, drag margins, model recovery, download confirmation and decline, setup retry, and automatic draft retry");
 }
 run().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => {
   fs.rmSync(dir, { recursive: true, force: true }); app.exit(process.exitCode || 0);

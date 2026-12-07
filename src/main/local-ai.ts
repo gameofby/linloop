@@ -18,6 +18,7 @@ const MLX_MODELS = [
 const DEFAULT_MODEL_INFO = MLX_ONLY ? MLX_MODELS[0] : { name: "qwen2.5:0.5b", size: "398 MB" };
 const DEFAULT_MODEL = DEFAULT_MODEL_INFO.name;
 const DOWNLOAD_OPTIONS = MLX_ONLY ? MLX_MODELS.slice(1) : [];
+const INTEL_DOWNLOAD_OPTIONS = [{ name: "qwen3:0.6b" }, { name: "qwen3:1.7b" }];
 const OLLAMA_HOST = "http://127.0.0.1:11434";
 const OLLAMA_RELEASE = {
   url: "https://api.github.com/repos/ollama/ollama/releases/assets/774304881",
@@ -168,7 +169,8 @@ class LocalAI {
       try { pendingModel = parseModel(pendingKey).model; } catch {}
     }
     return { ...selected, installed, ready: hasModel(models, selected.model),
-      defaultModel: DEFAULT_MODEL, defaultModelSize: DEFAULT_MODEL_INFO.size, defaultReady: hasModel(models, DEFAULT_MODEL), models, downloadOptions: DOWNLOAD_OPTIONS, busy: Boolean(this.busy),
+      defaultModel: DEFAULT_MODEL, defaultModelSize: DEFAULT_MODEL_INFO.size, defaultReady: hasModel(models, DEFAULT_MODEL), models, downloadOptions: MLX_ONLY ? DOWNLOAD_OPTIONS : INTEL_DOWNLOAD_OPTIONS,
+      allowCustomModels: !MLX_ONLY, busy: Boolean(this.busy),
       resumable, pendingModel, operation: this.installingModel,
       message: this.busy ? this.message : !installed ? "Not installed" : hasModel(models, DEFAULT_MODEL) ? "Ready" : "Default model needed" };
   }

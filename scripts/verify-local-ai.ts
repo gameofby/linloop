@@ -29,7 +29,9 @@ async function run() {
     const state = await ai.status(DEFAULT_MODEL);
     assert.equal(state.ready, true, 'A stopped service must not hide its already installed models');
     assert.equal(starts, 1);
-    assert.deepEqual(state.downloadOptions, DOWNLOAD_OPTIONS);
+    assert.equal(state.allowCustomModels, !mlx);
+    if (mlx) assert.deepEqual(state.downloadOptions, DOWNLOAD_OPTIONS);
+    else assert.deepEqual(state.downloadOptions.map(option => option.name), ["qwen3:0.6b", "qwen3:1.7b"]);
     writeFileSync(join(root, "pending.json"), JSON.stringify({ key: "initialize" }));
     const interruptedSetup = await ai.status();
     assert.equal(interruptedSetup.resumable, true);
