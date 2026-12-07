@@ -37,7 +37,13 @@
       </div>
       <div id="settings" class="settings hidden">
         <header class="settings-header"><h1>Settings</h1><button id="settings-close" class="icon" aria-label="Close settings" title="Close">×</button></header>
-        <div class="setup-row"><span>Ollama <span id="ai-status" role="status" aria-live="polite">Checking…</span></span><button id="ai-initialize" type="button" class="action hidden">Set up</button></div>
+        <div class="setup-row">
+          <span>Ollama <span id="ai-status" role="status" aria-live="polite">Checking…</span></span>
+          <div class="setup-actions">
+            <button id="setup-later" type="button" class="action ghost hidden">Not now</button>
+            <button id="ai-initialize" type="button" class="action hidden">Set up</button>
+          </div>
+        </div>
         <progress id="setup-progress" class="hidden" aria-label="Ollama setup progress"></progress>
         <label class="model-row">Model <select id="model" aria-label="Installed model" disabled></select></label>
         <div id="model-status" class="field-status hidden" role="status"></div>

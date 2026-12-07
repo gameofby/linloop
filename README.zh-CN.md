@@ -41,11 +41,15 @@ Linloop 支持运行 macOS 14 或更新版本的 Intel 和 Apple Silicon Mac。�
 
 目前仅支持 macOS，暂时停止支持 Windows。新版本只提供 Mac 安装包。
 
-句子纠错功能需要打开设置，仅在 Ollama 或默认模型缺失时点击 **Set up**，详见[配置本地 AI](#配置本地-ai)。
+首次在没有模型的情况下使用 Grammar 或 Refine 时，Linloop 可以协助配置本地 AI。详见[配置本地 AI](#配置本地-ai)。
 
 macOS 构建使用临时签名（ad-hoc signing），未经过 Apple 公证。下载后可能被 Gatekeeper 拦截。如果你信任该副本，请先尝试打开，再前往 **系统设置 → 隐私与安全性 → 仍要打开**（如果系统提供此选项）。详见 [macOS 构建检查](#macos-构建检查)。
 
 ## 配置本地 AI
+
+如果 Grammar 或 Refine 需要默认模型，而 Linloop 没有找到受支持的本地模型，设置会显示推荐模型和下载大小。点击 **Download default model** 下载模型，并在需要时安装 Ollama。配置完成后，Linloop 会使用该模型自动检查草稿。点击 **Not now** 可在下载开始前返回草稿。
+
+也可以直接从设置配置：
 
 1. 点击输入区旁的齿轮图标。
 2. 如有需要，点击 **Set up** 安装 Ollama 并下载适用于当前 Mac 的默认模型。仅缺少默认模型时，按钮显示 **Get default model**。
@@ -55,7 +59,7 @@ macOS 构建使用临时签名（ad-hoc signing），未经过 Apple 公证。�
 
 Apple Silicon 的默认模型为 [Qwen3.5 4B NVFP4](https://ollama.com/library/qwen3.5:4b-nvfp4)，约 4.0 GB。Intel 的默认模型为 [Qwen2.5 0.5B](https://ollama.com/library/qwen2.5:0.5b)，约 398 MB。运行环境需要额外空间。下载需要联网，已安装模型在本地运行。
 
-运行 Grammar 或 Refine 时，如果缺少当前选用的模型，Linloop 会打开设置并保留草稿。按提示在 **Model** 中选择已安装的模型，在 **Add model** 中下载模型，或点击 Ollama 设置按钮。模型就绪后，关闭设置并按 `Cmd+Enter` 即可重新检查草稿。
+运行 Grammar 或 Refine 时，如果缺少当前选用的模型，Linloop 会打开设置并保留草稿。按提示在 **Model** 中选择已安装的模型，在 **Add model** 中下载模型，或点击 Ollama 设置按钮。如果手动配置模型，完成后可以关闭设置并按 `Cmd+Enter` 重新检查草稿。
 
 ### 添加或切换模型
 
@@ -131,7 +135,7 @@ bun run typecheck
 
 运行 `bun run verify:language` 可检查英语和法语的原生识别、短词、无重音符号的法语、Markdown 以及语言切换。
 
-运行 `bun run verify:local-ai` 可检查官方模型库限制、运行环境校验、独立的初始化与下载流程，以及已安装模型复用。运行 `bun run verify:resume` 可检查下载中断、服务端忽略 Range、解压不完整，以及解压失败后的压缩包复用。运行 `bun run verify:reuse` 可确认重复初始化不发出拉取请求。运行 `bun run verify:ai-settings` 可检查紧凑布局、初始化进度与重试、独立的模型下载与切换，默认折叠的偏好设置、设置窗口四边拖动，以及模型缺失时的引导。这些检查使用测试数据，不下载运行环境或模型。Mac 发布工作流在构建安装包前运行类型检查，以及本地 AI、恢复和复用检查。
+运行 `bun run verify:local-ai` 可检查官方模型库限制、运行环境校验、独立的初始化与下载流程，以及已安装模型复用。运行 `bun run verify:resume` 可检查下载中断、服务端忽略 Range、解压不完整，以及解压失败后的压缩包复用。运行 `bun run verify:reuse` 可确认重复初始化不发出拉取请求。运行 `bun run verify:ai-settings` 可检查紧凑布局、初始化进度与重试、独立的模型下载与切换，默认折叠的偏好设置、设置窗口四边拖动，以及模型缺失时的引导，包括默认模型下载确认和草稿自动重试。这些检查使用测试数据，不下载运行环境或模型。Mac 发布工作流在构建安装包前运行类型检查，以及本地 AI、恢复和复用检查。
 
 检查 macOS 朗读功能：以下命令会播放简短语音样本，无需运行模型服务。
 

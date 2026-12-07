@@ -15,7 +15,8 @@ const MLX_MODELS = [
   { name: "qwen3.5:0.8b-mxfp8", size: "1.2 GB" },
   { name: "qwen3.5:0.8b-nvfp4", size: "1.0 GB" },
 ];
-const DEFAULT_MODEL = MLX_ONLY ? MLX_MODELS[0].name : "qwen2.5:0.5b";
+const DEFAULT_MODEL_INFO = MLX_ONLY ? MLX_MODELS[0] : { name: "qwen2.5:0.5b", size: "398 MB" };
+const DEFAULT_MODEL = DEFAULT_MODEL_INFO.name;
 const DOWNLOAD_OPTIONS = MLX_ONLY ? MLX_MODELS.slice(1) : [];
 const OLLAMA_HOST = "http://127.0.0.1:11434";
 const OLLAMA_RELEASE = {
@@ -167,7 +168,7 @@ class LocalAI {
       try { pendingModel = parseModel(pendingKey).model; } catch {}
     }
     return { ...selected, installed, ready: hasModel(models, selected.model),
-      defaultModel: DEFAULT_MODEL, defaultReady: hasModel(models, DEFAULT_MODEL), models, downloadOptions: DOWNLOAD_OPTIONS, busy: Boolean(this.busy),
+      defaultModel: DEFAULT_MODEL, defaultModelSize: DEFAULT_MODEL_INFO.size, defaultReady: hasModel(models, DEFAULT_MODEL), models, downloadOptions: DOWNLOAD_OPTIONS, busy: Boolean(this.busy),
       resumable, pendingModel, operation: this.installingModel,
       message: this.busy ? this.message : !installed ? "Not installed" : hasModel(models, DEFAULT_MODEL) ? "Ready" : "Default model needed" };
   }

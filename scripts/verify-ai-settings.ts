@@ -142,14 +142,40 @@ async function run() {
   store.setSettings({ model: localAI.DEFAULT_MODEL });
   await checkDraft();
   assert.equal(await js("document.activeElement === aiInitialize"), true);
-  assert.match(await js("modelStatus.textContent"), /Get default model/);
+  assert.equal(await js("aiInitialize.textContent"), "Download default model");
+  assert.match(await js("modelStatus.textContent"), mlx ? /4\.0 GB/ : /398 MB/);
+  assert.equal(initialized, 2, "Opening the offer must not start a download");
+  await js("document.getElementById('setup-later').click()");
+  assert.equal(await js("shell.classList.contains('settings-open')"), false);
+  assert.equal(await js("input.value"), "Keep this draft.");
+  assert.equal(initialized, 2, "Declining must not start a download");
 
-  await js("document.getElementById('settings-close').click()");
   installed = false;
   await checkDraft();
   assert.equal(await js("document.activeElement === aiInitialize"), true);
-  assert.match(await js("modelStatus.textContent"), /Set up/);
-  console.log("PASS: compact aligned editor, separate settings view, collapsed preferences, reused installation, initialization retry, independent download and selection, official-only model downloads, four draggable settings margins, and missing-model recovery");
+  assert.match(await js("modelStatus.textContent"), /also downloads Ollama/);
+  const requests = [];
+  require("../src/main/ollama").refineStream = async ({ mode, text, model }) => {
+    requests.push({ mode, text, model });
+    return { results: [{ text: `Fixture ${mode}` }], learnings: [], model };
+  };
+  await js("aiInitialize.click()");
+  await until(() => initialized === 3);
+  assert.equal(await js("document.getElementById('setup-progress').classList.contains('hidden')"), false);
+  assert.equal(requests.length, 0, "The draft must wait until setup succeeds");
+  fail(new Error("Download interrupted. Try again."));
+  await until(() => js("document.getElementById('ai-status').textContent.includes('Download interrupted')"));
+  assert.equal(await js("shell.classList.contains('settings-open')"), true);
+  assert.equal(requests.length, 0);
+  await js("aiInitialize.click()");
+  await until(() => initialized === 4);
+  finish();
+  await until(() => js("grammarResultsEl.textContent.includes('Fixture grammar') && refineResultsEl.textContent.includes('Fixture refine')"));
+  assert.equal(await js("shell.classList.contains('settings-open')"), false);
+  assert.equal(await js("input.value"), "Keep this draft.");
+  assert.equal(store.getSettings().model, localAI.DEFAULT_MODEL);
+  assert.deepEqual(requests, ["grammar", "refine"].map(mode => ({ mode, text: "Keep this draft.", model: localAI.DEFAULT_MODEL })));
+  console.log("PASS: settings controls, drag margins, model recovery, download confirmation and decline, setup retry, and automatic draft retry");
 }
 run().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => {
   fs.rmSync(dir, { recursive: true, force: true }); app.exit(process.exitCode || 0);

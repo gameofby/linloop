@@ -488,10 +488,13 @@ function showFieldStatus(element, message) {
   element.classList.toggle("hidden", !message);
 }
 let settingsRequest = 0;
-let recoveringModel = false;
+let modelRecoveryRequest = null;
+let defaultSetupRequest = null;
 function closeSettings() {
   ++settingsRequest;
-  recoveringModel = false;
+  modelRecoveryRequest = null;
+  defaultSetupRequest = null;
+  setupLater.classList.add("hidden");
   settingsEl.classList.add("hidden");
   shell.classList.remove("settings-open");
   editInput();
@@ -499,13 +502,13 @@ function closeSettings() {
 async function openSettings({ draftRequest } = {}) {
   const request = ++settingsRequest;
   if (draftRequest != null && shell.classList.contains("settings-open")) {
-    recoveringModel = true;
+    modelRecoveryRequest = draftRequest;
     await refreshAIStatus(true);
     return;
   }
   const settings = await window.linloop.getSettings();
   if (request !== settingsRequest || (draftRequest != null && draftRequest !== inflight)) return;
-  recoveringModel = draftRequest != null;
+  modelRecoveryRequest = draftRequest ?? null;
   hotkeyInput.value = settings.hotkey;
   updateHotkeyHint(settings.hotkey);
   showFieldStatus(hotkeyHint, "");
@@ -514,10 +517,10 @@ async function openSettings({ draftRequest } = {}) {
   settingsEl.classList.remove("hidden");
   shell.classList.add("settings-open");
   settingsEl.querySelectorAll("details").forEach(details => { details.open = false; });
-  showFieldStatus(modelStatus, recoveringModel ? "Select or download a model to use Grammar and Refine." : "");
+  showFieldStatus(modelStatus, modelRecoveryRequest != null ? "Select or download a model to use Grammar and Refine." : "");
   showFieldStatus(downloadStatus, "");
   resize();
-  await refreshAIStatus(recoveringModel);
+  await refreshAIStatus(modelRecoveryRequest != null);
 }
 document.getElementById("gear").addEventListener("click", () => openSettings());
 document.getElementById("settings-close").addEventListener("click", closeSettings);
@@ -553,6 +556,8 @@ document.getElementById("theme-modes").addEventListener("click", async event => 
 
 const aiStatusEl = document.getElementById("ai-status");
 const aiInitialize = document.getElementById("ai-initialize");
+const setupLater = document.getElementById("setup-later");
+setupLater.addEventListener("click", closeSettings);
 const modelInput = document.getElementById("model");
 const modelStatus = document.getElementById("model-status");
 const downloadInput = document.getElementById("model-download");
@@ -582,6 +587,10 @@ function guideModelRecovery(state, downloadControl, focus) {
   } else if (state.models.length) {
     message = "Select an installed model in Model, or download one.";
     control = modelInput;
+  } else if (defaultSetupRequest != null) {
+    message = `Download ${state.defaultModel} (about ${state.defaultModelSize}) to check this draft. After setup, Linloop will check it automatically.`;
+    if (!state.installed) message += " Setup also downloads Ollama.";
+    control = aiInitialize;
   } else if (!state.installed || state.model === state.defaultModel) {
     message = `Select ${aiInitialize.textContent} to get the default model.`;
     control = aiInitialize;
@@ -640,7 +649,14 @@ async function refreshAIStatus(focusRecovery = false) {
     downloadSelect.disabled = !useDownloadSelect || aiWorking || !state.installed;
     downloadButton.disabled = aiWorking || !state.installed;
     aiInitialize.disabled = aiWorking || state.busy;
-    if (recoveringModel) guideModelRecovery(state, useDownloadSelect ? downloadSelect : downloadInput, focusRecovery);
+    defaultSetupRequest = !state.ready && !state.models.length && !state.pendingModel
+      && state.model === state.defaultModel ? modelRecoveryRequest : null;
+    const offerDefaultSetup = defaultSetupRequest != null && !aiInitialize.disabled;
+    setupLater.classList.toggle("hidden", !offerDefaultSetup);
+    if (offerDefaultSetup && !state.resumable) aiInitialize.textContent = "Download default model";
+    if (modelRecoveryRequest != null) {
+      guideModelRecovery(state, useDownloadSelect ? downloadSelect : downloadInput, focusRecovery);
+    }
   } catch (error) {
     aiStatusEl.textContent = error.message;
     aiInitialize.classList.remove("hidden");
@@ -660,7 +676,7 @@ modelInput.addEventListener("change", async () => {
   try {
     const settings = await window.linloop.setSettings({ model: choice });
     selectedModel = settings.model;
-    recoveringModel = false;
+    modelRecoveryRequest = null;
     showFieldStatus(modelStatus, "");
     useChangedModel();
   } catch (error) {
@@ -685,9 +701,12 @@ window.linloop.onAIProgress(progress => {
 });
 aiInitialize.addEventListener("click", async () => {
   if (aiWorking) return;
+  const draftRequest = defaultSetupRequest;
   setAIWorking(true);
+  setupLater.classList.add("hidden");
+  let ready = false;
   let failure = "";
-  try { await window.linloop.initializeAI(); }
+  try { ready = (await window.linloop.initializeAI()).ready; }
   catch (error) { failure = error.message; }
   finally {
     setAIWorking(false);
@@ -695,6 +714,12 @@ aiInitialize.addEventListener("click", async () => {
     await refreshAIStatus();
     if (failure) aiStatusEl.textContent = failure;
   }
+  if (!ready || draftRequest == null || draftRequest !== inflight) return;
+  if (shell.classList.contains("settings-open")) {
+    if (modelRecoveryRequest !== draftRequest) return;
+    closeSettings();
+  }
+  runRefine();
 });
 downloadButton.addEventListener("click", async () => {
   const model = (downloadSelect.classList.contains("hidden") ? downloadInput : downloadSelect).value.trim();

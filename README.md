@@ -41,11 +41,15 @@ Linloop supports macOS 14 or newer on Intel and Apple Silicon. Open the `.dmg` f
 
 macOS is the only supported platform. Windows support is suspended. New releases contain a Mac installer only.
 
-For sentence corrections, open settings. Select **Set up** only if Ollama or the default model is missing. See [Set up local AI](#set-up-local-ai).
+When you first use Grammar or Refine without a model, Linloop can set up local AI for you. See [Set up local AI](#set-up-local-ai).
 
 The macOS builds use ad-hoc signatures. They do not have Apple notarization. Gatekeeper can block a downloaded copy. If you trust the copy, try to open it. Then use **System Settings → Privacy & Security → Open Anyway**, if available. See [macOS build checks](#macos-build-checks) for more information.
 
 ## Set up local AI
+
+If Grammar or Refine needs the default model and Linloop finds no supported local models, Settings shows the recommended model and its download size. Select **Download default model** to install Ollama if needed and download the model. Linloop uses the model to check your draft automatically when setup finishes. Select **Not now** to return to your draft before the download starts.
+
+To set up from Settings directly:
 
 1. Select the gear icon beside the input.
 2. If needed, select **Set up** to install Ollama and download the default model for your Mac. If only the default model is missing, the button says **Get default model**.
@@ -55,7 +59,7 @@ Setup shows a live progress bar. Runtime downloads show the percentage and downl
 
 On Apple Silicon, the default is [Qwen3.5 4B NVFP4](https://ollama.com/library/qwen3.5:4b-nvfp4), about 4.0 GB. On Intel, the default is [Qwen2.5 0.5B](https://ollama.com/library/qwen2.5:0.5b), about 398 MB. Allow additional space for the runtime. Downloads require an internet connection. Installed models run locally.
 
-If the selected model is missing when Grammar or Refine runs, Linloop opens Settings and keeps your draft. Follow the prompt to select an installed model under **Model**, download one under **Add model**, or use the Ollama setup button. After the model is ready, close Settings and press `Cmd+Enter` to check your draft again.
+If the selected model is missing when Grammar or Refine runs, Linloop opens Settings and keeps your draft. Follow the prompt to select an installed model under **Model**, download one under **Add model**, or use the Ollama setup button. If you set up a model manually, you can close Settings and press `Cmd+Enter` to check your draft again.
 
 ### Add or switch a model
 
@@ -131,7 +135,7 @@ To check the input caret on launch, input focus during page loading and Dock act
 
 Run `bun run verify:language` to check native detection of English and French, short words, French without accents, Markdown, and language switches.
 
-Run `bun run verify:local-ai` for official-library restrictions, runtime checksums, separate setup and download flows, and installed-model reuse. Run `bun run verify:resume` for interrupted downloads, ignored Range requests, incomplete extraction, and archive reuse after extraction failure. Run `bun run verify:reuse` to confirm that repeat initialization sends no pull request. Run `bun run verify:ai-settings` for compact layout, initialization progress and retry, independent model download and selection, collapsed preferences, four draggable settings margins, and missing-model recovery. These checks use fixtures and do not download runtimes or models. The Mac release workflow runs type checks and the local AI, resume, and reuse checks before building the installer.
+Run `bun run verify:local-ai` for official-library restrictions, runtime checksums, separate setup and download flows, and installed-model reuse. Run `bun run verify:resume` for interrupted downloads, ignored Range requests, incomplete extraction, and archive reuse after extraction failure. Run `bun run verify:reuse` to confirm that repeat initialization sends no pull request. Run `bun run verify:ai-settings` for compact layout, initialization progress and retry, independent model download and selection, collapsed preferences, four draggable settings margins, and missing-model recovery, including default model confirmation and automatic draft retry. These checks use fixtures and do not download runtimes or models. The Mac release workflow runs type checks and the local AI, resume, and reuse checks before building the installer.
 
 To check macOS speech, run the command below. It plays short speech samples. A model server is not necessary for this check.
 
