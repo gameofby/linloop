@@ -14,6 +14,7 @@ const { ModelUnavailableError } = require("./model-unavailable");
 const speech = require("./speech");
 const dictionary = require("./dictionary");
 const { detectLanguage } = require("./language");
+const { normalizeUILanguage, setUILanguage, t, translate } = require("../shared/i18n");
 
 let win;
 let registeredHotkey = "";
@@ -45,6 +46,7 @@ function createWindow() {
       preload: path.join(__dirname, "../preload.js"),
       contextIsolation: true,
       nodeIntegration: false,
+      additionalArguments: [`--linloop-ui-language=${store.getSettings().uiLanguage}`],
     },
   });
 
@@ -113,8 +115,9 @@ function setWindowHeight(height) {
 
 app.whenReady().then(async () => {
   await store.init();
-  createWindow();
   const settings = store.getSettings();
+  setUILanguage(settings.uiLanguage);
+  createWindow();
   const ok = bindHotkey(settings.hotkey);
   if (!ok) console.warn("hotkey failed:", settings.hotkey);
   showWindow();
@@ -135,14 +138,27 @@ ipcMain.handle("get-settings", () => store.getSettings());
 ipcMain.handle("set-settings", async (_e, partial) => {
   const next = partial || {};
   const previous = store.getSettings();
-  if (next.model != null && next.model !== previous.model) await localAI.requireModel(next.model);
+  const nextLanguage = normalizeUILanguage(next.uiLanguage ?? previous.uiLanguage);
+  setUILanguage(nextLanguage);
+  if (next.model != null && next.model !== previous.model) {
+    try {
+      await localAI.requireModel(next.model);
+    } catch (error) {
+      setUILanguage(previous.uiLanguage);
+      throw error;
+    }
+  }
   if (!bindHotkey(next.hotkey ?? previous.hotkey)) {
+    setUILanguage(previous.uiLanguage);
     return { ...previous, hotkeyOk: false,
-      error: "This hotkey is invalid or unavailable. Choose another key combination." };
+      error: translate(nextLanguage, "hotkeyInvalid") };
   }
   try {
-    return { ...store.setSettings(next), hotkeyOk: true };
+    const saved = store.setSettings(next);
+    setUILanguage(saved.uiLanguage);
+    return { ...saved, hotkeyOk: true };
   } catch (error) {
+    setUILanguage(previous.uiLanguage);
     bindHotkey(previous.hotkey);
     throw error;
   }
@@ -182,7 +198,7 @@ ipcMain.handle("save-items", (_e, items) => store.saveItems(items || []));
 ipcMain.handle("refine", async (_e, payload) => {
   const settings = store.getSettings();
   const text = String(payload?.text || "").trim();
-  if (!text) throw new Error("Type a sentence first.");
+  if (!text) throw new Error(t("typeSentenceFirst"));
   const language = await detectLanguage(text);
   if (language === "en" && settings.dictionaryFirst !== false) {
     try {
@@ -208,7 +224,7 @@ ipcMain.handle("refine-stream", async (event, payload) => {
   const settings = store.getSettings();
   const text = String(payload?.text || "").trim();
   const requestId = String(payload?.requestId || "");
-  if (!text) throw new Error("Type a sentence first.");
+  if (!text) throw new Error(t("typeSentenceFirst"));
   const language = await detectLanguage(text);
   if (language === "en" && settings.dictionaryFirst !== false) {
     try {
@@ -250,7 +266,10 @@ ipcMain.handle("refine-stream", async (event, payload) => {
     return { modelUnavailable: true };
   }
   const errors = responses.flatMap((response, index) => response.status === "rejected"
-    ? [`${index === 0 ? "Grammar correction" : "Refine"}: ${response.reason?.message || "Could not finish. Try again."}`] : []);
+    ? [t("sectionError", {
+        section: t(index === 0 ? "grammarCorrection" : "refine"),
+        message: response.reason?.message || t("finishFailed"),
+      })] : []);
   const grammar = responses[0].status === "fulfilled" ? responses[0].value : { results: [], learnings: [] };
   const refine = responses[1].status === "fulfilled" ? responses[1].value : { results: [], learnings: [] };
   const learnings = [...grammar.learnings, ...refine.learnings]

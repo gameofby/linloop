@@ -9,6 +9,13 @@ app.setPath("userData", dataDir);
 require("../src/main/main");
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function until(check) {
+  for (let attempt = 0; attempt < 200; attempt++) {
+    if (await check()) return;
+    await wait(25);
+  }
+  throw new Error("timed out waiting for settings state");
+}
 async function run() {
   await app.whenReady();
   let win;
@@ -19,9 +26,37 @@ async function run() {
   }
   assert.ok(win, "Main window must load");
   const evaluate = (code) => win.webContents.executeJavaScript(code);
+  assert.equal(await evaluate("document.documentElement.lang"), "zh-CN");
+  assert.equal(await evaluate("window.linloop.getSettings().then(s => s.uiLanguage)"), "zh");
+  assert.equal(await evaluate("document.querySelector('#grammar-title h2').textContent"), "语法");
+  assert.equal(await evaluate("document.querySelector('#refine-title h2').textContent"), "优化表达");
   await evaluate("document.getElementById('gear').click()");
   await wait(100);
   await evaluate("document.getElementById('preferences').open = true");
+  assert.equal(await evaluate("document.querySelector('.settings-header h1').textContent"), "设置");
+  assert.deepEqual(
+    await evaluate("[...document.querySelectorAll('#ui-language-modes .language')].map(button => button.textContent)"),
+    ["中文", "English", "Français"],
+  );
+  async function chooseLanguage(code, heading, grammar) {
+    await evaluate(`document.querySelector('#ui-language-modes [data-ui-language="${code}"]').click()`);
+    await until(async () =>
+      await evaluate("window.linloop.getSettings().then(s => s.uiLanguage)") === code &&
+      await evaluate("document.querySelector('.settings-header h1').textContent") === heading);
+    assert.equal(await evaluate("document.querySelector('#ui-language-modes .language.on').dataset.uiLanguage"), code);
+    assert.equal(await evaluate("document.querySelector('#grammar-title h2').textContent"), grammar);
+  }
+  await chooseLanguage("en", "Settings", "Grammar");
+  assert.equal(await evaluate("document.getElementById('gear').getAttribute('aria-label')"), "Settings");
+  assert.equal(await evaluate("input.getAttribute('aria-label')"), "Your writing");
+  assert.equal(await evaluate("document.querySelector('#refine-title h2').textContent"), "Refine");
+  await chooseLanguage("fr", "Réglages", "Grammaire");
+  assert.equal(await evaluate("document.getElementById('gear').getAttribute('aria-label')"), "Réglages");
+  assert.equal(await evaluate("input.getAttribute('aria-label')"), "Votre texte");
+  assert.equal(await evaluate("document.querySelector('#refine-title h2').textContent"), "Reformulation");
+  assert.equal(await evaluate("document.getElementById('settings-save').textContent"), "Terminé");
+  await chooseLanguage("zh", "设置", "语法");
+  await chooseLanguage("en", "Settings", "Grammar");
   const recorded = await evaluate(`
     document.getElementById('hotkey').focus();
     document.getElementById('hotkey').dispatchEvent(new KeyboardEvent('keydown', {
@@ -52,6 +87,10 @@ async function run() {
     document.getElementById('settings-save').click()`);
   await wait(50);
   assert.equal(await evaluate("document.getElementById('settings').classList.contains('hidden')"), false);
+  assert.match(await evaluate("document.getElementById('hotkey-hint').textContent"), /invalid or unavailable/);
+  await chooseLanguage("fr", "Réglages", "Grammaire");
+  assert.match(await evaluate("document.getElementById('hotkey-hint').textContent"), /non valide ou indisponible/);
+  await chooseLanguage("en", "Settings", "Grammar");
   assert.match(await evaluate("document.getElementById('hotkey-hint').textContent"), /invalid or unavailable/);
   await evaluate("document.getElementById('hotkey-reset').click()");
   assert.equal(await evaluate("document.getElementById('hotkey').value"), "CommandOrControl+Shift+L");
@@ -85,7 +124,8 @@ async function run() {
   const store = require("../src/main/store");
   await store.init(dataDir);
   assert.equal(store.getSettings().hotkey, recorded, "Hotkey must survive a database reload");
-  console.log("PASS: key recording, registration, invalid-key recovery, theme save, hint, persistence, and window dragging");
+  assert.equal(store.getSettings().uiLanguage, "en", "Interface language must survive a database reload");
+  console.log("PASS: Chinese default, live Chinese/English/French UI labels, key recording, registration, invalid-key recovery, theme save, hint, persistence, and window dragging");
 }
 run().then(() => {
   fs.rmSync(dataDir, { recursive: true, force: true });

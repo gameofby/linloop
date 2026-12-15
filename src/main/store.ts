@@ -2,12 +2,14 @@ const fs = require("fs");
 const path = require("path");
 const initSqlJs = require("sql.js");
 const { DEFAULT_MODEL, parseModel } = require("./local-ai");
+const { DEFAULT_UI_LANGUAGE, normalizeUILanguage } = require("../shared/i18n");
 
 const DEFAULTS = {
   hotkey: "CommandOrControl+Shift+L",
   model: DEFAULT_MODEL,
   theme: "auto",
   dictionaryFirst: "true",
+  uiLanguage: DEFAULT_UI_LANGUAGE,
 };
 
 let db;
@@ -83,6 +85,7 @@ function getSettings() {
     model: getSetting("model"),
     dictionaryFirst: getSetting("dictionaryFirst") !== "false",
     theme: ["auto", "dark", "light"].includes(theme) ? theme : "auto",
+    uiLanguage: normalizeUILanguage(getSetting("uiLanguage")),
   };
 }
 
@@ -90,7 +93,7 @@ function setSettings(partial) {
   if (partial.model != null) partial = { ...partial, model: parseModel(partial.model).model };
   for (const [key, value] of Object.entries(partial)) {
     if (value != null && Object.prototype.hasOwnProperty.call(DEFAULTS, key)) {
-      setSetting(key, value);
+      setSetting(key, key === "uiLanguage" ? normalizeUILanguage(value) : value);
     }
   }
   return getSettings();

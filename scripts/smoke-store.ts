@@ -9,6 +9,9 @@ async function main() {
   await store.init(dir);
   const settings = store.setSettings({ model: DEFAULT_MODEL });
   if (settings.hotkey !== "CommandOrControl+Shift+L") throw new Error("default hotkey missing");
+  if (settings.uiLanguage !== "zh") throw new Error("default UI language must be Chinese");
+  if (store.setSettings({ uiLanguage: "fr" }).uiLanguage !== "fr") throw new Error("UI language save failed");
+  if (store.setSettings({ uiLanguage: "invalid" }).uiLanguage !== "zh") throw new Error("invalid UI language must reset to Chinese");
   const saved = store.saveItems([
     { kind: "word", term: "nonetheless", note: "in spite of that" },
     { kind: "pattern", term: "not only ... but also ...", example: "Not only is it short, but also clear." },

@@ -3,9 +3,9 @@
 const input = document.getElementById("input");
 const inputPreview = document.getElementById("input-preview");
 const renderMarkdown = window.renderMarkdown;
-document.querySelectorAll("[data-markdown]").forEach((element) => {
-  element.innerHTML = renderMarkdown(element.dataset.markdown);
-});
+const i18n = window.LinloopI18n;
+let activeUILanguage = i18n.normalizeUILanguage(window.linloop.initialUILanguage);
+const t = (key, values = {}) => i18n.translate(activeUILanguage, key, values);
 
 function showInputPreview(preview = document.activeElement !== input) {
   preview = preview && Boolean(input.value.trim());
@@ -44,6 +44,9 @@ let composing = false;
 let inflight = 0;
 let speaking = null;
 let speechRequest = 0;
+let lastModels = [];
+let hotkeyHintKey = "";
+let hotkeyHintValues = {};
 const speakInput = document.getElementById("speak-input");
 const speechAvailable = window.linloop.speechAvailable;
 const streaming = { grammar: "", refine: "" };
@@ -59,9 +62,9 @@ function updateSpeechControls() {
     icon.innerHTML = active
       ? `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>`
       : `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4.5 10H2v4h2.5L9 17V7Z"/><path d="M13 8.5a5 5 0 0 1 0 7M16 5.5a9 9 0 0 1 0 13"/></svg>`;
-    button.setAttribute("aria-label", active ? "Stop pronunciation" :
-      key === "input" ? "Pronounce input" : key === "dictionary" ? "Pronounce dictionary word" :
-        `Pronounce suggestion ${Number(button.dataset.i) + 1}`);
+    button.setAttribute("aria-label", active ? t("stopPronunciation") :
+      key === "input" ? t("pronounceInput") : key === "dictionary" ? t("pronounceDictionaryWord") :
+        t("pronounceSuggestion", { number: Number(button.dataset.i) + 1 }));
     button.setAttribute("aria-pressed", String(active));
   });
 }
@@ -101,8 +104,9 @@ function setStatus(text) {
 }
 
 function setModelNote(models) {
-  const text = [...new Set(models)].filter(Boolean).join(", ");
-  modelNoteEl.textContent = text ? `via ${text}` : "";
+  lastModels = [...new Set(models)].filter(Boolean);
+  const text = lastModels.join(", ");
+  modelNoteEl.textContent = text ? t("modelVia", { models: text }) : "";
   modelNoteEl.title = modelNoteEl.textContent;
   modelNoteEl.classList.toggle("hidden", !text);
 }
@@ -140,6 +144,10 @@ function streamingResults(raw) {
   return items;
 }
 
+function copyAriaLabel(section) {
+  return section === "grammar" ? t("copyGrammar") : t("copyRefine");
+}
+
 function resultRows(items, section, selectedIndex = -1) {
   return items.map((item, i) => {
     const key = `${section}-${i}`;
@@ -147,11 +155,11 @@ function resultRows(items, section, selectedIndex = -1) {
       <div class="result-row ${i === selectedIndex ? "active" : ""}">
         <button class="item" data-section="${section}" data-i="${i}">
           <div class="text markdown">${renderMarkdown(item.text)}</div>
-          <div class="translation markdown">${renderMarkdown(item.translation || item.translationError || "Translating…")}</div>
+          <div class="translation markdown">${renderMarkdown(item.translation || item.translationError || t("translating"))}</div>
           ${item.note ? `<div class="note markdown">${renderMarkdown(item.note)}</div>` : ""}
         </button>
-        <button class="copy" data-section="${section}" data-i="${i}" title="Copy result" aria-label="Copy ${section === "grammar" ? "grammar correction" : "refine result"}" ${item.complete === false ? "disabled" : ""}>Copy</button>
-        ${speechAvailable ? `<button class="speech" data-key="${key}" data-section="${section}" data-i="${i}" title="Pronounce suggestion"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4.5 10H2v4h2.5L9 17V7Z"/><path d="M13 8.5a5 5 0 0 1 0 7M16 5.5a9 9 0 0 1 0 13"/></svg></button>` : ""}
+        <button class="copy" data-section="${section}" data-i="${i}" title="${escapeHtml(t("copyResult"))}" aria-label="${escapeHtml(copyAriaLabel(section))}" ${item.complete === false ? "disabled" : ""}>${escapeHtml(t("copy"))}</button>
+        ${speechAvailable ? `<button class="speech" data-key="${key}" data-section="${section}" data-i="${i}" title="${escapeHtml(t("pronounceSuggestion", { number: i + 1 }))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4.5 10H2v4h2.5L9 17V7Z"/><path d="M13 8.5a5 5 0 0 1 0 7M16 5.5a9 9 0 0 1 0 13"/></svg></button>` : ""}
       </div>`;
   }).join("");
 }
@@ -169,7 +177,18 @@ function renderResultList(container, items, section, selectedIndex = -1, placeho
     const row = container.children[i];
     row.classList.toggle("active", i === selectedIndex);
     row.querySelector(".item").disabled = item.complete === false;
-    row.querySelector(".copy").disabled = item.complete === false;
+    const copyButton = row.querySelector(".copy");
+    copyButton.disabled = item.complete === false;
+    copyButton.title = t("copyResult");
+    if (copyButton.copyTimer) {
+      copyButton.textContent = t("copied");
+      copyButton.setAttribute("aria-label", t("copiedResult"));
+    } else {
+      copyButton.textContent = t("copy");
+      copyButton.setAttribute("aria-label", copyAriaLabel(section));
+    }
+    const speechButton = row.querySelector(".speech");
+    if (speechButton) speechButton.title = t("pronounceSuggestion", { number: i + 1 });
     for (const field of ["text", "translation", "note"]) {
       let element = row.querySelector(`.${field}`);
       if (!element) {
@@ -178,11 +197,12 @@ function renderResultList(container, items, section, selectedIndex = -1, placeho
         row.querySelector(".item").append(element);
       }
       const value = field === "translation"
-        ? item.translation || item.translationError || "Translating…" : item[field];
+        ? item.translation || item.translationError || t("translating") : item[field];
       element.innerHTML = renderMarkdown(value);
       element.hidden = !value;
     }
   });
+  updateSpeechControls();
 }
 
 function resetAssist() {
@@ -200,9 +220,9 @@ function resetAssist() {
 function showAssist(placeholders = true) {
   assistEl.classList.remove("hidden");
   renderResultList(grammarResultsEl, grammarResult ? [grammarResult] : [], "grammar", -1,
-    placeholders ? "Generating…" : "");
+    placeholders ? t("generating") : "");
   renderResultList(refineResultsEl, results, "refine", selected,
-    placeholders ? "Generating…" : "");
+    placeholders ? t("generating") : "");
   updateSpeechControls();
   resize();
 }
@@ -225,13 +245,15 @@ function renderDictionary(entry) {
     dictionaryEl.replaceChildren();
     return;
   }
+  const source = ["macOS Dictionary", "macOS 词典", "Dictionnaire macOS"].includes(entry.source)
+    ? t("macosDictionary") : entry.source;
   dictionaryEl.innerHTML = `
     <div class="dictionary-head">
-      ${speechAvailable ? `<button class="speech dictionary-pronounce" data-key="dictionary" title="Pronounce dictionary word">` : "<div>"}
+      ${speechAvailable ? `<button class="speech dictionary-pronounce" data-key="dictionary" title="${escapeHtml(t("pronounceDictionaryWord"))}">` : "<div>"}
         <span><span class="dictionary-word">${escapeHtml(entry.title)}</span>
         ${entry.phonetic ? `<span class="dictionary-phonetic">${escapeHtml(entry.phonetic)}</span>` : ""}</span>
         ${speechAvailable ? '<span class="speech-icon" aria-hidden="true"></span></button>' : "</div>"}
-      <span class="dictionary-source">${escapeHtml(entry.source)}</span>
+      <span class="dictionary-source">${escapeHtml(source)}</span>
     </div>
     ${entry.definitions?.length
       ? `<ol class="dictionary-definitions">${entry.definitions.map((definition) =>
@@ -265,7 +287,7 @@ async function runRefine() {
   const id = ++inflight;
   renderDictionary(null);
   resetAssist();
-  setStatus("Generating…");
+  setStatus(t("generating"));
   resize();
   const models = new Set();
   try {
@@ -285,7 +307,7 @@ async function runRefine() {
     if (id !== inflight) return;
     if (data.modelUnavailable) {
       resetAssist();
-      setStatus("Open Settings to select or download a model.");
+      setStatus(t("openSettingsToModel"));
       await openSettings({ draftRequest: id });
       return;
     }
@@ -320,16 +342,17 @@ async function choose(section, index) {
   try {
     await window.linloop.copyText(item.text);
     if (button) {
-      button.textContent = "Copied";
-      button.setAttribute("aria-label", "Copied result");
+      button.textContent = t("copied");
+      button.setAttribute("aria-label", t("copiedResult"));
       clearTimeout(button.copyTimer);
       button.copyTimer = setTimeout(() => {
-        button.textContent = "Copy";
-        button.setAttribute("aria-label", `Copy ${section === "grammar" ? "grammar correction" : "refine result"}`);
+        button.textContent = t("copy");
+        button.setAttribute("aria-label", copyAriaLabel(section));
+        button.copyTimer = null;
       }, 1500);
     }
   } catch {
-    setStatus("Could not copy. Try again.");
+    setStatus(t("copyFailed"));
   }
   resize();
 }
@@ -408,6 +431,40 @@ function applyTheme(theme) {
   });
 }
 
+function applyLanguage(language) {
+  activeUILanguage = i18n.normalizeUILanguage(language);
+  document.documentElement.lang = i18n.htmlLanguage(activeUILanguage);
+  document.querySelectorAll("[data-i18n]").forEach((element) => {
+    element.textContent = t(element.dataset.i18n);
+  });
+  document.querySelectorAll("[data-i18n-aria-label]").forEach((element) => {
+    element.setAttribute("aria-label", t(element.dataset.i18nAriaLabel));
+  });
+  document.querySelectorAll("[data-i18n-title]").forEach((element) => {
+    element.setAttribute("title", t(element.dataset.i18nTitle));
+  });
+  document.querySelectorAll("[data-heading]").forEach((element) => {
+    element.innerHTML = renderMarkdown(`## ${t(element.dataset.heading)}`);
+  });
+  document.querySelectorAll(".language").forEach((button) => {
+    button.classList.toggle("on", button.dataset.uiLanguage === activeUILanguage);
+  });
+  availableHeading.textContent = t("addModel");
+  setupLater.textContent = t("notNow");
+  setModelNote(lastModels);
+  updateHotkeyHint(savedHotkey);
+  if (hotkeyHintKey) showFieldStatus(hotkeyHint, t(hotkeyHintKey, hotkeyHintValues));
+  if (!assistEl.classList.contains("hidden")) {
+    const generating = !grammarResult && !results.length;
+    renderResultList(grammarResultsEl, grammarResult ? [grammarResult] : [], "grammar", -1,
+      generating ? t("generating") : "");
+    renderResultList(refineResultsEl, results, "refine", selected,
+      generating ? t("generating") : "");
+  }
+  if (dictionaryEntry) renderDictionary(dictionaryEntry);
+  updateSpeechControls();
+}
+
 const hotkeyInput = document.getElementById("hotkey");
 const hotkeyHint = document.getElementById("hotkey-hint");
 const defaultHotkey = "CommandOrControl+Shift+L";
@@ -421,11 +478,23 @@ function hotkeyLabel(value) {
 
 function updateHotkeyHint(value) {
   savedHotkey = value;
-  input.title = `Open Linloop: ${hotkeyLabel(value)}`;
+  input.title = t("openLinloop", { hotkey: hotkeyLabel(value) });
+}
+
+function setHotkeyHint(key, values = {}) {
+  hotkeyHintKey = key;
+  hotkeyHintValues = values;
+  showFieldStatus(hotkeyHint, t(key, values));
+}
+
+function clearHotkeyHint() {
+  hotkeyHintKey = "";
+  hotkeyHintValues = {};
+  showFieldStatus(hotkeyHint, "");
 }
 
 hotkeyInput.addEventListener("focus", () => {
-  showFieldStatus(hotkeyHint, "Press a shortcut. Escape cancels.");
+  setHotkeyHint("hotkeyPress");
 });
 hotkeyInput.addEventListener("keydown", (event) => {
   if (event.key === "Tab") return;
@@ -434,7 +503,7 @@ hotkeyInput.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
     hotkeyInput.value = savedHotkey;
     hotkeyInput.blur();
-    showFieldStatus(hotkeyHint, "");
+    clearHotkeyHint();
     return;
   }
   if (event.isComposing || event.repeat ||
@@ -445,16 +514,16 @@ hotkeyInput.addEventListener("keydown", (event) => {
       || event.key);
   if (!/^(?:[A-Z0-9]|F(?:[1-9]|1[0-9]|2[0-4])|Space|Enter|Tab|Backspace|Delete|Insert|Home|End|PageUp|PageDown|Up|Down|Left|Right)$/i.test(key) ||
       !(event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)) {
-    showFieldStatus(hotkeyHint, "Use a modifier key with a letter or navigation key.");
+    setHotkeyHint("hotkeyModifier");
     return;
   }
   hotkeyInput.value = [event.metaKey && "Command", event.ctrlKey && "Control",
     event.altKey && "Alt", event.shiftKey && "Shift", key].filter(Boolean).join("+");
-  showFieldStatus(hotkeyHint, `${hotkeyLabel(hotkeyInput.value)} selected.`);
+  setHotkeyHint("hotkeySelected", { hotkey: hotkeyLabel(hotkeyInput.value) });
 });
 document.getElementById("hotkey-reset").addEventListener("click", () => {
   hotkeyInput.value = defaultHotkey;
-  showFieldStatus(hotkeyHint, "Default shortcut selected.");
+  setHotkeyHint("hotkeyDefault");
 });
 
 const shell = document.querySelector(".shell");
@@ -509,15 +578,16 @@ async function openSettings({ draftRequest } = {}) {
   const settings = await window.linloop.getSettings();
   if (request !== settingsRequest || (draftRequest != null && draftRequest !== inflight)) return;
   modelRecoveryRequest = draftRequest ?? null;
+  applyLanguage(settings.uiLanguage);
   hotkeyInput.value = settings.hotkey;
   updateHotkeyHint(settings.hotkey);
-  showFieldStatus(hotkeyHint, "");
+  clearHotkeyHint();
   document.getElementById("dictionary-first").checked = settings.dictionaryFirst !== false;
   applyTheme(settings.theme);
   settingsEl.classList.remove("hidden");
   shell.classList.add("settings-open");
   settingsEl.querySelectorAll("details").forEach(details => { details.open = false; });
-  showFieldStatus(modelStatus, modelRecoveryRequest != null ? "Select or download a model to use Grammar and Refine." : "");
+  showFieldStatus(modelStatus, modelRecoveryRequest != null ? t("selectModelForRecovery") : "");
   showFieldStatus(downloadStatus, "");
   resize();
   await refreshAIStatus(modelRecoveryRequest != null);
@@ -534,16 +604,18 @@ document.getElementById("settings-save").addEventListener("click", async () => {
       hotkey: hotkeyInput.value,
       dictionaryFirst: document.getElementById("dictionary-first").checked,
       theme: document.querySelector(".theme.on")?.dataset.theme || "auto",
+      uiLanguage: activeUILanguage,
     });
     if (!next.hotkeyOk) {
       document.getElementById("preferences").open = true;
-      showFieldStatus(hotkeyHint, next.error);
+      setHotkeyHint("hotkeyInvalid");
       return;
     }
     applyTheme(next.theme);
+    applyLanguage(next.uiLanguage);
     updateHotkeyHint(next.hotkey);
     closeSettings();
-  } catch (error) { showFieldStatus(modelStatus, error.message || "Could not save settings."); }
+  } catch (error) { showFieldStatus(modelStatus, error.message || t("saveSettingsFailed")); }
   finally { button.disabled = false; resize(); }
 });
 
@@ -552,6 +624,21 @@ document.getElementById("theme-modes").addEventListener("click", async event => 
   if (!button) return;
   applyTheme(button.dataset.theme);
   await window.linloop.setSettings({ theme: button.dataset.theme });
+});
+
+document.getElementById("ui-language-modes").addEventListener("click", async event => {
+  const button = event.target.closest(".language");
+  if (!button) return;
+  const previous = activeUILanguage;
+  applyLanguage(button.dataset.uiLanguage);
+  try {
+    const saved = await window.linloop.setSettings({ uiLanguage: activeUILanguage });
+    applyLanguage(saved.uiLanguage);
+    await refreshAIStatus();
+  } catch (error) {
+    applyLanguage(previous);
+    showFieldStatus(modelStatus, error.message || t("saveSettingsFailed"));
+  }
 });
 
 const aiStatusEl = document.getElementById("ai-status");
@@ -572,7 +659,7 @@ const addModelRow = document.getElementById("add-model-row");
 const addModel = document.getElementById("add-model");
 const availableHeading = document.createElement("li");
 availableHeading.className = "model-list-heading";
-availableHeading.textContent = "Add model";
+availableHeading.textContent = t("addModel");
 const downloadInput = document.getElementById("model-download") as HTMLInputElement;
 const downloadStatus = document.getElementById("model-download-status");
 
@@ -584,8 +671,8 @@ function modelAction(text, className = "action") {
   return button;
 }
 
-const aiInitialize = modelAction("Download");
-const setupLater = modelAction("Not now", "action ghost hidden");
+const aiInitialize = modelAction(t("download"));
+const setupLater = modelAction(t("notNow"), "action ghost hidden");
 aiInitialize.id = "ai-initialize";
 setupLater.id = "setup-later";
 const defaultActions = document.createElement("div");
@@ -658,10 +745,13 @@ function renderModelList(state) {
           rows.push(availableHeading);
           hasAvailableHeading = true;
         }
-        const label = state.pendingModel && key === modelKey(state.pendingModel) ? "Resume download" : "Download";
+        const resuming = state.pendingModel && key === modelKey(state.pendingModel);
+        const label = resuming ? t("resumeDownload") : t("download");
         const button = modelAction(label);
         button.dataset.download = entry.name;
-        button.setAttribute("aria-label", `${label} ${entry.name}`);
+        button.setAttribute("aria-label", resuming
+          ? t("resumeActionAria", { model: entry.name })
+          : t("downloadActionAria", { model: entry.name }));
         button.disabled = !state.installed;
         row.append(button);
       }
@@ -676,19 +766,19 @@ function guideModelRecovery(state, focus) {
   let message;
   let control;
   if (state.ready) {
-    message = "The selected model is ready. Close Settings and press Command+Return to try again.";
+    message = t("selectedModelReady");
   } else if (state.models.length) {
-    message = "Select an installed model, or download a model from the list.";
+    message = t("selectInstalledModel");
     control = modelList.querySelector("input");
   } else if (defaultSetupRequest != null) {
-    message = `Download ${state.defaultModel} (about ${state.defaultModelSize}) to check this draft. After setup, Linloop will check it automatically.`;
-    if (!state.installed) message += " Setup also downloads Ollama.";
+    message = t("downloadToCheckDraft", { model: state.defaultModel, size: state.defaultModelSize });
+    if (!state.installed) message += t("setupAlsoDownloadsOllama");
     control = aiInitialize;
   } else if (!state.installed) {
-    message = "Download the default model to set up Ollama.";
+    message = t("downloadDefaultForOllama");
     control = aiInitialize;
   } else {
-    message = "Download a model from the list, then select it.";
+    message = t("downloadThenSelect");
     control = modelRow(state.pendingModel || state.model)?.querySelector("button");
   }
   showFieldStatus(modelStatus, message);
@@ -704,7 +794,7 @@ async function refreshAIStatus(focusRecovery = false) {
     const state = await window.linloop.aiStatus();
     if (id !== aiStatusRequest) return;
     selectedModel = state.model;
-    modelDropdownValue.textContent = state.ready ? state.model : "Choose a model";
+    modelDropdownValue.textContent = state.ready ? state.model : t("chooseModel");
     aiStatusEl.textContent = state.message;
     modelSettings.disabled = aiWorking || state.busy;
     addModelRow.classList.toggle("hidden", !state.allowCustomModels);
@@ -714,8 +804,10 @@ async function refreshAIStatus(focusRecovery = false) {
       && state.model === state.defaultModel ? modelRecoveryRequest : null;
     const offerDefaultSetup = defaultSetupRequest != null && !modelSettings.disabled;
     setupLater.classList.toggle("hidden", !offerDefaultSetup);
-    aiInitialize.textContent = state.resumable ? "Continue setup" : offerDefaultSetup ? "Download default model" : "Download";
-    aiInitialize.setAttribute("aria-label", state.resumable ? "Continue setup" : `Download default model ${state.defaultModel}`);
+    aiInitialize.textContent = state.resumable ? t("continueSetup") : offerDefaultSetup ? t("downloadDefaultModel") : t("download");
+    aiInitialize.setAttribute("aria-label", state.resumable
+      ? t("continueSetup")
+      : offerDefaultSetup ? t("downloadDefaultModelAria", { model: state.defaultModel }) : t("download"));
     renderModelList(state);
     if (state.busy) updateDownloadProgress(state.message);
     if (modelRecoveryRequest != null) guideModelRecovery(state, focusRecovery);
@@ -798,7 +890,9 @@ async function downloadModel(model) {
     await window.linloop.downloadModel(model);
     downloaded = true;
     const current = modelKey(model) === modelKey(selectedModel);
-    showFieldStatus(downloadStatus, current ? `${model} downloaded.` : `${model} downloaded. Select it to use it.`);
+    showFieldStatus(downloadStatus, current
+      ? t("modelDownloaded", { model })
+      : t("modelDownloadedSelect", { model }));
   } catch (error) { showFieldStatus(downloadStatus, error.message); }
   finally {
     setAIWorking(false);
@@ -815,13 +909,13 @@ document.getElementById("add-model-form").addEventListener("submit", async event
   event.preventDefault();
   if (await downloadModel(downloadInput.value.trim())) downloadInput.value = "";
 });
+applyLanguage(activeUILanguage);
 window.linloop.getSettings().then(settings => {
   applyTheme(settings.theme);
   updateHotkeyHint(settings.hotkey);
+  applyLanguage(settings.uiLanguage);
 });
 
 window.linloop.onFocusInput(closeSettings);
-
-updateSpeechControls();
 resize();
 input.focus();

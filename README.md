@@ -10,6 +10,8 @@
   English · <a href="README.zh-CN.md">简体中文</a>
 </p>
 
+https://github.com/user-attachments/assets/04501607-c040-4d21-83a1-fe0680f22ac0
+
 Linloop is a macOS desktop app for English and French practice. Use a keyboard shortcut to open a paper-style editor above your current app. Write a word, sentence, or paragraph to get one grammar correction and one natural rewrite. Linloop uses [Ollama](https://ollama.com) for local inference and downloads models only from its official library.
 
 This project is a prototype. It supports English and French practice. It does not synchronize data between devices.
@@ -19,10 +21,11 @@ This project is a prototype. It supports English and French practice. It does no
 - **Model dropdown:** Open the Model dropdown in Settings to select an installed model. Models available for download appear in gray with a Download button in the same row. Initial setup prepares Ollama and the default model.
 - **Qwen defaults:** Apple Silicon uses the Ollama MLX model `qwen3.5:4b-nvfp4`. Intel uses `qwen2.5:0.5b`. Linloop downloads models from the official Ollama library.
 - **Compact controls:** Playback and settings align with the first input line. Settings replace the editor. Preferences starts collapsed.
+- **Interface language:** The interface uses Chinese by default. Open **Preferences** to select 中文, English, or Français. All built-in interface text changes immediately, and Linloop saves the selection. Input language detection is automatic and separate from the interface language.
 - **Paper editor:** Write on plain paper with a standard text font. Input and results use the same Markdown document style. Select Cream, White, or Dark in settings. Cream is the default, with a faint warm tint.
 - **Markdown:** Edit Markdown source in the input. Move focus out of the input to see formatted headings, lists, emphasis, and code. Click the formatted input to edit it again. Results, translations, notes, and the Grammar and Refine headings use rendered Markdown. Raw HTML stays as text. Links show their labels without navigation; images show their descriptions. Copy preserves the result source.
 - **Paragraph input:** Press Enter for a new line. After a 0.5-second pause, Linloop generates results below your writing. The window expands to show the initial **Generating…** status in full. Each request replaces the previous output; late responses from older requests do not replace current results. Long drafts and the paper can scroll.
-- **Automatic language:** Linloop detects English or French for each input with the macOS language recognizer. Grammar and Refine stay in the detected language. There is no language setting. The interface stays in English. Short or shared words can be ambiguous; a sentence gives the recognizer more context.
+- **Automatic language:** Linloop detects English or French for each input with the macOS language recognizer. Grammar and Refine stay in the detected language. Short or shared words can be ambiguous; a sentence gives the recognizer more context.
 - **Grammar:** Correct spelling and grammar.
 - **Refine:** Improve wording without summarizing. The prompt requires all facts, questions, time qualifiers, and negations to remain. If the input needs no change, the result can stay the same. A missing question mark or underscore identifier triggers one retry; a repeated failure shows an error. These checks do not verify all changes in meaning. For English input, the model uses stored words, sentence patterns, and common word combinations as context.
 - **Results as they arrive:** Read each result while the model generates it. The model name appears as a tiny note at the bottom right.
@@ -110,7 +113,7 @@ On macOS, allow Accessibility access if the system requests it for the global sh
 
 To move the editor or Settings window, drag any of its four blank margins. You can also drag a section heading in the editor. You can drag it between the Mac display and an extended display. An open hand shows where you can drag. A closed hand shows while you drag.
 
-Select the gear icon to choose an installed model. Open **Preferences** for the shortcut, dictionary lookup option, or paper theme. Language detection is automatic for each input and for pronunciation. French input uses the selected local model and does not use the English dictionary or stored English word bank. Switch between English and French by writing in the other language. The input has no placeholder or trigger instructions below it.
+Select the gear icon to choose an installed model. Open **Preferences** for the interface language, shortcut, dictionary lookup option, or paper theme. The interface uses Chinese by default. Select 中文, English, or Français to change all built-in interface text immediately. Language detection is automatic for each input and for pronunciation. French input uses the selected local model and does not use the English dictionary or stored English word bank. Switch between English and French by writing in the other language. The input has no placeholder or trigger instructions below it.
 
 French speech uses an installed French macOS voice. If no French voice is available, install one in macOS System Settings. English speech uses the system voice.
 
@@ -132,6 +135,8 @@ bun run typecheck
 ```
 
 To check the input caret on launch, input focus during page loading and Dock activation, window focus, full-screen transitions, Escape, and native window controls, run `bun run verify:window`. To check Markdown rendering, source editing, paragraph input, the pause before results, matching fonts, scrolling, translations, copy feedback, and result controls in all three paper themes, run `bun run verify:results`. Run `bun run verify:translation` to check English and French translation recovery, automatic language detection, output replacement, dictionary bypass, and French copy controls through the full app with a local test server. These checks open temporary Electron windows and do not require an installed model. The window check temporarily opens a full-screen test window.
+
+Run `bun run verify:settings` to check the default Chinese interface, live Chinese, English, and French UI labels, hotkey handling, and the saved interface language.
 
 Run `bun run verify:language` to check native detection of English and French, short words, French without accents, Markdown, and language switches.
 

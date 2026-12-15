@@ -35,7 +35,7 @@ async function run() {
   await app.whenReady();
   savedClipboard = clipboard.readText();
   await store.init();
-  store.setSettings({ dictionaryFirst: false });
+  store.setSettings({ dictionaryFirst: false, uiLanguage: "en" });
   require('../src/main/main');
   await until(() => BrowserWindow.getAllWindows().length);
   const win = BrowserWindow.getAllWindows()[0];

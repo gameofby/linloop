@@ -15,7 +15,7 @@ async function until(check) {
 async function run() {
   await app.whenReady();
   const store = require('../src/main/store');
-  await store.init(); store.setSettings({ dictionaryFirst: false });
+  await store.init(); store.setSettings({ dictionaryFirst: false, uiLanguage: "en" });
   require('../src/main/main');
   await until(() => BrowserWindow.getAllWindows().length);
   const win = BrowserWindow.getAllWindows()[0];

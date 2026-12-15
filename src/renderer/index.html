@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="auto">
+<html lang="zh-CN" data-theme="auto">
   <head>
     <meta charset="UTF-8" />
     <meta
@@ -14,12 +14,12 @@
       <div class="writing-area">
         <div class="editor-row">
           <div class="editor-content">
-            <div id="input-preview" class="markdown hidden" role="button" tabindex="0" aria-label="Edit your writing"></div>
-            <textarea id="input" rows="3" autocomplete="off" spellcheck="false" aria-label="Your writing"></textarea>
+            <div id="input-preview" class="markdown hidden" role="button" tabindex="0" aria-label="编辑你的文本" data-i18n-aria-label="editWriting"></div>
+            <textarea id="input" rows="3" autocomplete="off" spellcheck="false" aria-label="你的文本" data-i18n-aria-label="yourWriting"></textarea>
           </div>
-          <div class="bar" role="toolbar" aria-label="Writing actions">
-            <button id="speak-input" class="speech hidden" title="Pronounce input" aria-label="Pronounce input" disabled></button>
-            <button id="gear" class="icon" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 3-.5 2-2 1-2-.5-2 3 1.5 1.5v3L3 14.5l2 3 2-.5 2 1 .5 2h4l.5-2 2-1 2 .5 2-3-1.5-1.5v-3L21 8.5l-2-3-2 .5-2-1-.5-2z"/><circle cx="12" cy="11.5" r="3"/></svg></button>
+          <div class="bar" role="toolbar" aria-label="写作操作" data-i18n-aria-label="writingActions">
+            <button id="speak-input" class="speech hidden" title="朗读输入内容" aria-label="朗读输入内容" data-i18n-title="pronounceInput" data-i18n-aria-label="pronounceInput" disabled></button>
+            <button id="gear" class="icon" title="设置" aria-label="设置" data-i18n-title="settings" data-i18n-aria-label="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 3-.5 2-2 1-2-.5-2 3 1.5 1.5v3L3 14.5l2 3 2-.5 2 1 .5 2h4l.5-2 2-1 2 .5 2-3-1.5-1.5v-3L21 8.5l-2-3-2 .5-2-1-.5-2z"/><circle cx="12" cy="11.5" r="3"/></svg></button>
           </div>
         </div>
       </div>
@@ -27,51 +27,53 @@
       <div id="dictionary" class="dictionary hidden"></div>
       <div id="assist" class="assist hidden">
         <section id="grammar-section" class="output-section">
-          <div class="section-title markdown" data-markdown="## Grammar"></div>
+          <div id="grammar-title" class="section-title markdown" data-heading="grammar"></div>
           <div id="grammar-results" class="list"></div>
         </section>
         <section id="refine-section" class="output-section">
-          <div class="section-title markdown" data-markdown="## Refine"></div>
+          <div id="refine-title" class="section-title markdown" data-heading="refine"></div>
           <div id="refine-results" class="list"></div>
         </section>
       </div>
       <div id="settings" class="settings hidden">
-        <header class="settings-header"><h1>Settings</h1><button id="settings-close" class="icon" aria-label="Close settings" title="Close">×</button></header>
+        <header class="settings-header"><h1 data-i18n="settings">设置</h1><button id="settings-close" class="icon" aria-label="关闭设置" title="关闭" data-i18n-aria-label="closeSettings" data-i18n-title="close">×</button></header>
         <fieldset id="model-settings" class="model-settings">
-          <legend id="model-label">Model</legend>
-          <div class="setup-row">Ollama <span id="ai-status" role="status" aria-live="polite">Checking…</span></div>
+          <legend id="model-label" data-i18n="model">模型</legend>
+          <div class="setup-row">Ollama <span id="ai-status" role="status" aria-live="polite" data-i18n="checking">正在检查…</span></div>
           <div id="model-status" class="field-status hidden" role="status"></div>
           <details id="model-dropdown" class="model-dropdown">
             <summary id="model-dropdown-trigger" aria-labelledby="model-label model-dropdown-value">
-              <span id="model-dropdown-value">Choose a model</span>
+              <span id="model-dropdown-value" data-i18n="chooseModel">选择模型</span>
             </summary>
-            <ul id="model-list" class="model-list" aria-label="Models">
+            <ul id="model-list" class="model-list" aria-label="模型列表" data-i18n-aria-label="models">
               <li id="add-model-row" class="hidden">
                 <details id="add-model">
-                  <summary>Add model</summary>
+                  <summary data-i18n="addModel">添加模型</summary>
                   <form id="add-model-form" class="download-row">
-                    <input id="model-download" autocomplete="off" aria-label="Ollama library model" placeholder="qwen3:0.6b" required />
-                    <button class="action" type="submit">Download</button>
+                    <input id="model-download" autocomplete="off" aria-label="Ollama 官方模型库名称" data-i18n-aria-label="ollamaLibraryModel" placeholder="qwen3:0.6b" required />
+                    <button class="action" type="submit" data-i18n="download">下载</button>
                   </form>
                 </details>
               </li>
             </ul>
           </details>
-          <progress id="model-progress" class="hidden" aria-label="Model download progress"></progress>
+          <progress id="model-progress" class="hidden" aria-label="模型下载进度" data-i18n-aria-label="modelDownloadProgress"></progress>
           <div id="model-download-status" class="field-status hidden" role="status"></div>
         </fieldset>
         <details id="preferences">
-          <summary>Preferences</summary>
-          <label>Hotkey <span class="hotkey-control"><input id="hotkey" readonly aria-describedby="hotkey-hint" /><button id="hotkey-reset" type="button" class="icon" title="Reset shortcut" aria-label="Reset shortcut">↺</button></span></label>
+          <summary data-i18n="preferences">偏好设置</summary>
+          <label><span data-i18n="hotkey">快捷键</span> <span class="hotkey-control"><input id="hotkey" readonly aria-describedby="hotkey-hint" /><button id="hotkey-reset" type="button" class="icon" title="重置快捷键" aria-label="重置快捷键" data-i18n-title="resetShortcut" data-i18n-aria-label="resetShortcut">↺</button></span></label>
           <div id="hotkey-hint" class="field-status hidden" role="status"></div>
-          <label>Paper <div class="modes" id="theme-modes"><button type="button" class="mode theme on" data-theme="auto">Cream</button><button type="button" class="mode theme" data-theme="light">White</button><button type="button" class="mode theme" data-theme="dark">Dark</button></div></label>
-          <label class="check"><input id="dictionary-first" type="checkbox" /> Dictionary first</label>
+          <label><span data-i18n="paper">纸张</span> <div class="modes" id="theme-modes"><button type="button" class="mode theme on" data-theme="auto" data-i18n="themeCream">米白</button><button type="button" class="mode theme" data-theme="light" data-i18n="themeWhite">白色</button><button type="button" class="mode theme" data-theme="dark" data-i18n="themeDark">深色</button></div></label>
+          <label><span data-i18n="uiLanguage">界面语言</span> <div class="modes" id="ui-language-modes"><button type="button" class="mode language on" data-ui-language="zh" data-i18n="languageChinese">中文</button><button type="button" class="mode language" data-ui-language="en" data-i18n="languageEnglish">English</button><button type="button" class="mode language" data-ui-language="fr" data-i18n="languageFrench">Français</button></div></label>
+          <label class="check"><input id="dictionary-first" type="checkbox" /><span data-i18n="dictionaryFirst">优先查词典</span></label>
         </details>
-        <footer class="settings-actions"><button id="settings-save" class="action">Done</button></footer>
+        <footer class="settings-actions"><button id="settings-save" class="action" data-i18n="done">完成</button></footer>
       </div>
       <div id="model-note" class="model-note hidden"></div>
     </div>
     <script src="markdown.js"></script>
+    <script src="i18n.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

@@ -48,9 +48,10 @@ async function run() {
     require: (name) => {
       if (name === "electron") return electron;
       if (name === "path") return require("node:path");
+      if (name === "../shared/i18n") return require("../src/shared/i18n");
       if (name === "./store") return {
         init: async () => {},
-        getSettings: () => ({ hotkey: "CommandOrControl+Shift+L" }),
+        getSettings: () => ({ hotkey: "CommandOrControl+Shift+L", uiLanguage: "zh" }),
       };
       if (name === "./speech") return { stop() {} };
       return {};

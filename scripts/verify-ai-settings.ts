@@ -38,6 +38,7 @@ async function run() {
   const win = BrowserWindow.getAllWindows()[0];
   await until(() => !win.webContents.isLoading());
   const js = code => win.webContents.executeJavaScript(code);
+  await js("window.linloop.setSettings({ uiLanguage: 'en' }).then(() => applyLanguage('en'))");
   const store = require("../src/main/store");
   const out = path.join(process.cwd(), "out"); fs.mkdirSync(out, { recursive: true });
   win.showInactive();

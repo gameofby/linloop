@@ -1,4 +1,5 @@
 const { ModelUnavailableError } = require("./model-unavailable");
+const { t } = require("../shared/i18n");
 
 function stripJson(text) {
   let trimmed = String(text || "")
@@ -8,7 +9,7 @@ function stripJson(text) {
   const raw = fenced ? fenced[1].trim() : trimmed;
   const start = raw.indexOf("{");
   const end = raw.lastIndexOf("}");
-  if (start === -1 || end === -1) throw new Error("Model did not return JSON.");
+  if (start === -1 || end === -1) throw new Error(t("modelNoJson"));
   return JSON.parse(raw.slice(start, end + 1));
 }
 
@@ -152,7 +153,7 @@ function normalizeResults(parsed) {
 
 async function listModelNames(host) {
   const res = await fetch(`${host}/api/tags`);
-  if (!res.ok) throw new Error(`Cannot reach Ollama at ${host}`);
+  if (!res.ok) throw new Error(t("ollamaUnreachable", { host }));
   const data = await res.json();
   return (data.models || []).map((m) => m.name);
 }
@@ -162,12 +163,12 @@ async function resolveModel(host, preferred) {
   try {
     names = await listModelNames(host);
   } catch (err) {
-    throw new Error("Ollama is not ready. Open Settings and complete setup.");
+    throw new Error(t("ollamaNotReadySetup"));
   }
   if (names.includes(preferred)) return preferred;
   const tagged = names.find((name) => name === `${preferred}:latest`);
   if (tagged) return tagged;
-  throw new ModelUnavailableError("The selected model is not installed. Open Add model in Settings to download it.");
+  throw new ModelUnavailableError(t("selectedModelMissing"));
 }
 
 async function chatRequest({ host, model, messages, stream, format, maxTokens = 1024 }) {
@@ -187,7 +188,10 @@ async function refine({ host, model, mode, text, bank, language = "en", displayM
       { role: "user", content: prompt },
     ],
   });
-  if (!response.ok) throw new Error(`Local AI ${response.status}: ${(await response.text()).slice(0, 200)}`);
+  if (!response.ok) throw new Error(t("localAiStatusError", {
+    status: response.status,
+    detail: (await response.text()).slice(0, 200),
+  }));
   const data = await response.json();
   const content = await checkRefinement(data?.message?.content || "", { mode, text, host: base, model: resolved, prompt });
   return finalizeResponse(displayModel || resolved, content || "", base, language, resolved);
@@ -213,10 +217,10 @@ async function checkRefinement(content, { mode, text, host, model, prompt }) {
   const response = await chatRequest({ host, model, stream: false, format: responseFormat,
     messages: [{ role: "user", content: `${prompt}\nThe previous attempt lost a question or technical identifier. Rewrite the complete input, keeping every question and identifier.` }],
   });
-  if (!response.ok) throw new Error("Could not preserve the complete input. Try again.");
+  if (!response.ok) throw new Error(t("preserveFailed"));
   const data = await response.json();
   const corrected = data?.message?.content || "";
-  if (!acceptable(corrected)) throw new Error("Could not preserve the complete input. Try again.");
+  if (!acceptable(corrected)) throw new Error(t("preserveFailed"));
   return corrected;
 }
 
@@ -225,7 +229,7 @@ async function finalizeResponse(model, content, host, language, requestModel = m
   try { parsed = stripJson(content); }
   catch { parsed = { results: completedResults(content) }; }
   const results = normalizeResults(parsed);
-  if (!results.length) throw new Error("Could not finish the result. Try again.");
+  if (!results.length) throw new Error(t("finishFailed"));
   return {
     model,
     results: await Promise.all(results.map(async (item) => {
@@ -235,15 +239,15 @@ async function finalizeResponse(model, content, host, language, requestModel = m
           format: { type: "object", properties: { translation: { type: "string" } }, required: ["translation"], additionalProperties: false },
           messages: [{ role: "user", content: `请将下面的${language === "fr" ? "法语" : "英语"}翻译成简体中文。不要解释，不要重复原文。仅返回 JSON，包含 translation 字段，字段内容为中文译文。\n原文：${JSON.stringify(item.text)}` }],
         });
-        if (!response.ok) throw new Error("Translation request failed");
+        if (!response.ok) throw new Error(t("translationFailed"));
         const data = await response.json();
         const translated = stripJson(data?.message?.content);
         if (typeof translated.translation !== "string" || !/[\u3400-\u9fff]/.test(translated.translation)) {
-          throw new Error("Translation is empty");
+          throw new Error(t("translationEmpty"));
         }
         return { ...item, translation: translated.translation.trim() };
       } catch {
-        return { ...item, translation: "", translationError: "Translation unavailable. Try again." };
+        return { ...item, translation: "", translationError: t("translationUnavailable") };
       }
     })),
     learnings: normalizeLearnings(parsed.learnings),
@@ -266,9 +270,9 @@ async function refineStream({ host, model, mode, text, bank, language = "en", di
     const body = await response.text();
     // The model can be removed after the installed-model check.
     if (response.status === 404) await resolveModel(base, resolved);
-    throw new Error(`Local AI ${response.status}: ${body.slice(0, 200)}`);
+    throw new Error(t("localAiStatusError", { status: response.status, detail: body.slice(0, 200) }));
   }
-  if (!response.body) throw new Error("Local AI returned an empty response stream.");
+  if (!response.body) throw new Error(t("localAiEmptyStream"));
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();

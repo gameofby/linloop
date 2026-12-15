@@ -1,4 +1,5 @@
 const { spawn, execFileSync } = require("node:child_process");
+const { t } = require("../shared/i18n");
 
 let active;
 
@@ -13,13 +14,13 @@ let frenchVoice;
 
 function speak(text, language = "en") {
   if (process.platform !== "darwin") {
-    return Promise.reject(new Error("Pronunciation is available on macOS."));
+    return Promise.reject(new Error(t("pronunciationMacOnly")));
   }
   if (typeof text !== "string" || !text.trim()) {
-    return Promise.reject(new Error("Type a sentence first."));
+    return Promise.reject(new Error(t("typeSentenceFirst")));
   }
   if (text.length > 20000) {
-    return Promise.reject(new Error("Pronunciation supports up to 20,000 characters."));
+    return Promise.reject(new Error(t("pronunciationTooLong")));
   }
   let args = [];
   if (language === "fr") {
@@ -28,7 +29,7 @@ function speak(text, language = "en") {
       const entries = [...voices.matchAll(/^(.+?)\s+fr_([A-Z]+)\s+#/gm)];
       frenchVoice = (entries.find((entry) => entry[2] === "FR") || entries[0])?.[1].trim();
     }
-    if (!frenchVoice) return Promise.reject(new Error("Install a French voice in macOS System Settings to use French pronunciation."));
+    if (!frenchVoice) return Promise.reject(new Error(t("frenchVoiceMissing")));
     args = ["-v", frenchVoice];
   }
   stop();
@@ -47,7 +48,7 @@ function speak(text, language = "en") {
       if (active === child) active = undefined;
       if (signal === "SIGTERM") resolve({ stopped: true });
       else if (code === 0) resolve({ stopped: false });
-      else reject(new Error(error.trim() || "macOS could not pronounce this text."));
+      else reject(new Error(error.trim() || t("macosSpeakFailed")));
     });
     child.stdin.end(text.trim());
   });

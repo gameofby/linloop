@@ -1,5 +1,6 @@
 const { execFile } = require("node:child_process");
 const path = require("node:path");
+const { t } = require("../shared/i18n");
 
 const MAX_QUERY_LENGTH = 200;
 const WORD_RE = /^[A-Za-z]+(?:['’-][A-Za-z]+)*$/;
@@ -154,11 +155,11 @@ function queryKind(query) {
 async function runHelper(executable, text) {
   return new Promise((resolve, reject) => {
     execFile(executable, [text], { timeout: 8000, maxBuffer: 2 * 1024 * 1024 }, (error, stdout) => {
-      if (error && !stdout) return reject(new Error("macOS Dictionary lookup failed."));
+      if (error && !stdout) return reject(new Error(t("dictionaryLookupFailed")));
       try {
         resolve(JSON.parse(String(stdout || "{}")));
       } catch {
-        reject(new Error("macOS Dictionary returned invalid data."));
+        reject(new Error(t("dictionaryInvalidData")));
       }
     });
   });
@@ -166,11 +167,11 @@ async function runHelper(executable, text) {
 
 async function lookup(text, executable = nativeHelperPath()) {
   const query = String(text || "").trim().replace(/\s+/g, " ");
-  if (!query) throw new Error("Type a word or phrase first.");
-  if (query.length > MAX_QUERY_LENGTH) throw new Error("Dictionary lookup supports up to 200 characters.");
+  if (!query) throw new Error(t("typeWordFirst"));
+  if (query.length > MAX_QUERY_LENGTH) throw new Error(t("dictionaryTooLong"));
   const result: any = await runHelper(executable, query);
   if (result.notFound) return null;
-  if (!result.xml) throw new Error(result.error || "macOS Dictionary returned an empty entry.");
+  if (!result.xml) throw new Error(result.error || t("dictionaryEmpty"));
 
   const xml = String(result.xml);
   const recordTitle = cleanText(xml.match(/<d:entry[^>]*d:title="([^"]+)"/i)?.[1] || query);
@@ -194,7 +195,7 @@ async function lookup(text, executable = nativeHelperPath()) {
     compact: definitions.join("；"),
     phraseText: section ? cleanText(section) : "",
     examples: sentenceExamples(body),
-    source: result.source || "macOS Dictionary",
+    source: result.source || t("macosDictionary"),
   };
 }
 

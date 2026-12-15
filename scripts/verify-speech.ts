@@ -92,6 +92,9 @@ app.whenReady().then(async () => {
   assert.deepEqual(await replacement, { stopped: false });
 
   // Finish native checks before the overlay's startup focus/hide events can cancel them.
+  const settingsStore = require("../src/main/store");
+  await settingsStore.init();
+  settingsStore.setSettings({ uiLanguage: "en" });
   require("../src/main/main");
   await until(() => BrowserWindow.getAllWindows().length > 0);
   const win = BrowserWindow.getAllWindows()[0];

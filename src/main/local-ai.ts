@@ -5,6 +5,7 @@ const path = require("node:path");
 const os = require("node:os");
 const crypto = require("node:crypto");
 const { spawn } = require("node:child_process");
+const { t } = require("../shared/i18n");
 
 const MLX_ONLY = process.platform === "darwin" && process.arch === "arm64";
 const MLX_MODELS = [
@@ -29,10 +30,10 @@ const OLLAMA_RELEASE = {
 function parseModel(value) {
   const model = String(value || "").trim();
   if (model.length > 160 || !/^[a-zA-Z0-9_][\w.-]*(?::[a-zA-Z0-9_][\w.-]*)?$/.test(model) || model.includes("..")) {
-    throw new Error("Use a model from the official Ollama library.");
+    throw new Error(t("invalidModel"));
   }
   if (MLX_ONLY && !MLX_MODELS.some(item => item.name === model)) {
-    throw new Error("Choose a supported Ollama MLX model in Settings.");
+    throw new Error(t("unsupportedMlx"));
   }
   return { provider: "ollama", model };
 }
@@ -65,7 +66,7 @@ function findExecutable(candidates) {
 async function downloadVerified(release, target, progress, fetcher = fetch) {
   const partial = `${target}.partial`;
   const matches = file => fs.existsSync(file) && crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex") === release.sha256;
-  if (matches(target)) { progress("Runtime download complete"); return; }
+  if (matches(target)) { progress(t("runtimeDownloadComplete")); return; }
   // A complete download can remain here if the app stopped before rename.
   if (matches(partial)) { fs.renameSync(partial, target); return; }
   let offset = fs.existsSync(partial) ? fs.statSync(partial).size : 0;
@@ -81,11 +82,11 @@ async function downloadVerified(release, target, progress, fetcher = fetch) {
     fs.rmSync(partial, { force: true });
     return downloadVerified(release, target, progress, fetcher);
   }
-  if (!response.ok || !response.body) throw new Error(`Download failed (${response.status}). Retry to continue setup.`);
+  if (!response.ok || !response.body) throw new Error(t("downloadFailedContinue", { status: response.status }));
   let total = Number(response.headers.get("content-length"));
   if (response.status === 206) {
     const range = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get("content-range") || "");
-    if (!range || Number(range[1]) !== offset) throw new Error("Invalid download range. Retry setup.");
+    if (!range || Number(range[1]) !== offset) throw new Error(t("invalidDownloadRange"));
     total = Number(range[3]);
   } else offset = 0; // Servers may ignore Range. Replace, never append, a full response.
   const file = fs.openSync(partial, offset ? "a" : "w");
@@ -97,13 +98,17 @@ async function downloadVerified(release, target, progress, fetcher = fetch) {
       received += chunk.length;
       if (Date.now() - lastUpdate >= 150 || received === total) {
         lastUpdate = Date.now();
-        progress(`Downloading runtime… ${total ? Math.min(100, Math.floor(received / total * 100)) + "% · " : ""}${(received / 1048576).toFixed(1)}${total ? " / " + (total / 1048576).toFixed(1) : ""} MiB`);
+        const percent = total ? `${Math.min(100, Math.floor(received / total * 100))}% · ` : "";
+        const totalText = total ? ` / ${(total / 1048576).toFixed(1)}` : "";
+        progress(t("downloadingRuntime", {
+          detail: `${percent}${(received / 1048576).toFixed(1)}${totalText} MiB`,
+        }));
       }
     }
   } finally { fs.closeSync(file); } // Keep bytes after network failure or app exit.
   if (!matches(partial)) {
     fs.rmSync(partial, { force: true });
-    throw new Error("The runtime checksum did not match. Retry the download.");
+    throw new Error(t("checksumMismatch"));
   }
   fs.renameSync(partial, target);
 }
@@ -172,7 +177,7 @@ class LocalAI {
       defaultModel: DEFAULT_MODEL, defaultModelSize: DEFAULT_MODEL_INFO.size, defaultReady: hasModel(models, DEFAULT_MODEL), models, downloadOptions: MLX_ONLY ? DOWNLOAD_OPTIONS : INTEL_DOWNLOAD_OPTIONS,
       allowCustomModels: !MLX_ONLY, busy: Boolean(this.busy),
       resumable, pendingModel, operation: this.installingModel,
-      message: this.busy ? this.message : !installed ? "Not installed" : hasModel(models, DEFAULT_MODEL) ? "Ready" : "Default model needed" };
+      message: this.busy ? this.message : !installed ? t("notInstalled") : hasModel(models, DEFAULT_MODEL) ? t("ready") : t("defaultModelNeeded") };
   }
 
   run(executable, args, progress, timeout = 20 * 60 * 1000) {
@@ -180,11 +185,11 @@ class LocalAI {
       const child = spawn(executable, args, { env: this.environment(), stdio: ["ignore", "pipe", "pipe"] });
       this.children.add(child);
       let output = "";
-      const timer = setTimeout(() => { child.kill(); reject(new Error("Installation timed out. Check the connection and retry.")); }, timeout);
+      const timer = setTimeout(() => { child.kill(); reject(new Error(t("installationTimeout"))); }, timeout);
       const read = data => {
         output = (output + data.toString()).slice(-6000);
         const matches = [...data.toString().matchAll(/\b(\d{1,3})%/g)];
-        if (matches.length && progress) progress(`Downloading model… ${matches.at(-1)[1]}%`);
+        if (matches.length && progress) progress(t("downloadingModel", { percent: matches.at(-1)[1] }));
       };
       child.stdout.on("data", read); child.stderr.on("data", read);
       child.on("error", error => { clearTimeout(timer); this.children.delete(child); reject(error); });
@@ -194,7 +199,7 @@ class LocalAI {
         else {
           fs.mkdirSync(this.root, { recursive: true });
           fs.writeFileSync(path.join(this.root, "last-setup.log"), output);
-          reject(new Error("Local AI setup failed. Check the connection and retry."));
+          reject(new Error(t("localAiSetupFailed")));
         }
       });
     });
@@ -223,10 +228,10 @@ class LocalAI {
     const staging = path.join(this.root, "ollama.installing");
     fs.rmSync(staging, { recursive: true, force: true });
     fs.mkdirSync(staging, { recursive: true });
-    progress("Extracting runtime…");
+    progress(t("extractingRuntime"));
     await this.run("/usr/bin/tar", ["-xzf", archive, "-C", staging], progress);
     const binary = findExecutable([path.join(staging, "ollama"), path.join(staging, "bin/ollama")]);
-    if (!binary) throw new Error("Ollama was not found after installation. Retry setup.");
+    if (!binary) throw new Error(t("ollamaMissing"));
     await this.run(binary, ["--version"], null, 30_000);
     fs.writeFileSync(path.join(staging, ".complete"), this.release.sha256);
     fs.rmSync(destination, { recursive: true, force: true });
@@ -244,10 +249,10 @@ class LocalAI {
     return server;
   }
   async start() {
-    if (this.closed) throw new Error("Linloop is closing.");
+    if (this.closed) throw new Error(t("linloopClosing"));
     if (await this.models() !== null) return;
     const binary = this.ollamaBinary();
-    if (!binary) throw new ModelUnavailableError("Open Settings and set up Ollama first.");
+    if (!binary) throw new ModelUnavailableError(t("openSettingsSetUpOllama"));
     const privateBinary = binary.startsWith(this.root + path.sep);
     const server = this.launch(binary, ["serve"], { OLLAMA_HOST: this.host,
       ...(privateBinary ? { OLLAMA_MODELS: path.join(this.root, "models/ollama") } : {}) });
@@ -263,31 +268,31 @@ class LocalAI {
   async waitFor(server, check, timeout = 90_000) {
     const deadline = Date.now() + timeout;
     while (Date.now() < deadline && !this.closed) {
-      if (server.exited) throw new Error(`Local AI could not start. ${server.error.slice(-800)}`);
+      if (server.exited) throw new Error(t("localAiStartFailed", { error: server.error.slice(-800) }));
       if (await check()) return;
       await new Promise(resolve => setTimeout(resolve, 250));
     }
     server.child.kill();
-    throw new Error("Local AI did not start in time. Open Settings and retry setup.");
+    throw new Error(t("localAiTimeout"));
   }
   async requireModel(value) {
     const selected = parseModel(value);
     await this.startRuntime();
     const entries = await this.models();
-    if (entries === null) throw new Error("Ollama is not ready. Open Settings and complete setup.");
+    if (entries === null) throw new Error(t("ollamaNotReadySetup"));
     if (!hasModel(availableModels(entries), selected.model)) {
-      throw new ModelUnavailableError("Download this model in Settings before selecting it.");
+      throw new ModelUnavailableError(t("downloadModelInSettings"));
     }
     return selected.model;
   }
   async connection(value) {
-    if (this.busy) throw new Error("A download is in progress. Wait for it to finish.");
+    if (this.busy) throw new Error(t("downloadInProgress"));
     const model = await this.requireModel(value);
     return { provider: "ollama", host: this.host, model };
   }
   operation(key, task, onProgress = (_message: string) => {}) {
     if (this.busy) {
-      if (this.installingModel !== key) throw new Error("Another download is in progress.");
+      if (this.installingModel !== key) throw new Error(t("anotherDownload"));
       return this.busy;
     }
     this.installingModel = key;
@@ -307,15 +312,15 @@ class LocalAI {
   async pullIfMissing(value, progress) {
     const selected = parseModel(value);
     const entries = await this.models();
-    if (hasModel(availableModels(entries), selected.model)) { progress("Already installed"); return; }
+    if (hasModel(availableModels(entries), selected.model)) { progress(t("alreadyInstalled")); return; }
     if (MLX_ONLY && entries?.some(entry => entry.name === selected.model)) {
-      throw new Error(`Ollama already has a model named ${selected.model} with an incompatible format. Change its name in Ollama and retry.`);
+      throw new Error(t("incompatibleMlx", { model: selected.model }));
     }
     // Fully qualify the official namespace. No third-party registries or namespaces.
     const name = `registry.ollama.ai/library/${selected.model}`;
     const response = await fetch(`${this.host}/api/pull`, { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ model: name, stream: true }), signal: AbortSignal.timeout(20 * 60 * 1000) });
-    if (!response.ok || !response.body) throw new Error(`Model download failed (${response.status}). Retry the download.`);
+    if (!response.ok || !response.body) throw new Error(t("modelDownloadFailed", { status: response.status }));
     let pending = "", lastProgress = 0;
     const decoder = new TextDecoder();
     const consume = line => {
@@ -324,7 +329,9 @@ class LocalAI {
       if (event.error) throw new Error(String(event.error));
       if (event.total && event.completed < event.total && Date.now() - lastProgress < 150) return;
       lastProgress = Date.now();
-      progress(event.total ? `Downloading… ${Math.floor((event.completed || 0) / event.total * 100)}% · ${transferSize(event.completed || 0, event.total)}` : String(event.status || "Downloading…"));
+      const detail = event.total
+        ? `${Math.floor((event.completed || 0) / event.total * 100)}% · ${transferSize(event.completed || 0, event.total)}` : "";
+      progress(detail ? t("downloadingWithDetail", { detail }) : String(event.status || t("downloading")));
     };
     for await (const chunk of response.body) {
       pending += decoder.decode(chunk, { stream: true });
@@ -334,22 +341,22 @@ class LocalAI {
     const downloaded = await this.models();
     if (!hasModel(availableModels(downloaded), selected.model)) {
       if (MLX_ONLY && downloaded?.some(entry => entry.name === selected.model)) {
-        throw new Error("Ollama did not report a compatible MLX model. Update Ollama and retry.");
+        throw new Error(t("noCompatibleMlx"));
       }
-      throw new Error("The model download did not finish. Retry the download.");
+      throw new Error(t("modelDownloadIncomplete"));
     }
-    progress("Downloaded");
+    progress(t("downloaded"));
   }
   // Initial setup always prepares Ollama and the default model only.
   setup(value = DEFAULT_MODEL, onProgress = (_message: string) => {}) {
-    if (value !== DEFAULT_MODEL) throw new Error("Initial setup uses the default model. Download other models separately.");
+    if (value !== DEFAULT_MODEL) throw new Error(t("initialSetupDefault"));
     return this.operation("initialize", async progress => {
-      progress("Checking Ollama…");
+      progress(t("checkingOllama"));
       await this.installRuntime(progress);
-      progress("Starting Ollama…");
+      progress(t("startingOllama"));
       await this.startRuntime();
       await this.pullIfMissing(DEFAULT_MODEL, progress);
-      progress("Ready");
+      progress(t("ready"));
     }, onProgress);
   }
   downloadModel(value, onProgress = (_message: string) => {}) {

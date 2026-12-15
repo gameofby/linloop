@@ -51,7 +51,7 @@ async function run() {
   await app.whenReady();
   const store = require("../src/main/store");
   await store.init();
-  store.setSettings({ dictionaryFirst: false, model: localAI.DEFAULT_MODEL });
+  store.setSettings({ dictionaryFirst: false, model: localAI.DEFAULT_MODEL, uiLanguage: "en" });
   localAI.connection = async () => ({ provider: "ollama", host: `http://127.0.0.1:${server.address().port}`, model: localAI.DEFAULT_MODEL });
   store.saveItems([{ kind: "word", term: "nonetheless" }]);
   require("../src/main/main");
@@ -76,6 +76,7 @@ async function run() {
   dictionary.lookup = async () => { lookups++; return null; };
   store.setSettings({ dictionaryFirst: true, language: "en" });
   assert.equal('language' in store.getSettings(), false, 'Legacy language settings must be ignored');
+  assert.equal(store.getSettings().uiLanguage, "en", 'UI language must remain separate from input language detection');
   assert.equal(await js("document.querySelector('#language, #writing-hint') === null && !input.hasAttribute('placeholder')"), true);
   await js("input.value = 'elle aller ecole hier'; input.dispatchEvent(new Event('input'))");
   await until(() => js("document.querySelectorAll('.text').length === 2 && [...document.querySelectorAll('.text')].every(el => el.textContent === 'Elle est allée à l’école hier.')"));
@@ -92,6 +93,7 @@ async function run() {
   assert.equal(direct.results[0].text, "Elle est allée à l’école hier.", 'Non-streaming requests must also detect French');
   await store.init(dir);
   assert.equal('language' in store.getSettings(), false);
+  assert.equal(store.getSettings().uiLanguage, "en");
   prompts.length = 0;
   await js("input.value = 'She go to school yesterday'; input.dispatchEvent(new Event('input'))");
   assert.equal(await js("document.querySelectorAll('.result-row').length"), 0, 'A new input must replace the previous output');
@@ -101,7 +103,7 @@ async function run() {
   assert.ok(prompts.some(prompt => prompt.includes('natural English')));
   assert.ok(prompts.some(prompt => prompt.includes('nonetheless')));
   assert.equal(await js("document.querySelectorAll('.result-row').length"), 2, 'Output must replace previous results, without history');
-  console.log("PASS: automatic French and English detection, no language setting, dictionary bypass, bank isolation, replacement, translation, and copy");
+  console.log("PASS: automatic French and English detection, separate UI language, dictionary bypass, bank isolation, replacement, translation, and copy");
   console.log("PASS: real HTTP client, truncated translation recovery, both result sections, and visible failure with English preserved");
 }
 run().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => {

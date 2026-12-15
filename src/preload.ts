@@ -1,5 +1,11 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
+const languagePrefix = "--linloop-ui-language=";
+const languageArgument = process.argv.find((argument) => argument.startsWith(languagePrefix));
+const requestedUILanguage = languageArgument?.slice(languagePrefix.length);
+const initialUILanguage = requestedUILanguage === "en" || requestedUILanguage === "fr"
+  ? requestedUILanguage : "zh";
+
 async function invokeAI(channel, model) {
   try { return await ipcRenderer.invoke(channel, model); }
   catch (error) {
@@ -8,6 +14,7 @@ async function invokeAI(channel, model) {
 }
 
 contextBridge.exposeInMainWorld("linloop", {
+  initialUILanguage,
   refine: (payload) => ipcRenderer.invoke("refine", payload),
   refineStream: (payload, onEvent) => {
     const requestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
