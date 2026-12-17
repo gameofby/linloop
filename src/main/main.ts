@@ -50,12 +50,15 @@ function createWindow() {
     },
   });
 
-  win.setAlwaysOnTop(true, "screen-saver");
   if (process.platform === "darwin") {
+    // Keep the floating window below the native input method candidate window.
+    win.setAlwaysOnTop(true, "floating");
     win.setVisibleOnAllWorkspaces(true, {
       visibleOnFullScreen: true,
       skipTransformProcessType: true,
     });
+  } else {
+    win.setAlwaysOnTop(true, "screen-saver");
   }
   win.loadFile(path.join(__dirname, "../renderer/index.html"));
   win.on("hide", () => { windowDrag = null; stopSpeech(); });
@@ -75,7 +78,6 @@ function showWindow() {
 function revealWindow() {
   if (!win || win.isDestroyed()) return;
   if (process.platform === "darwin") {
-    win.setAlwaysOnTop(true, "screen-saver");
     win.setVisibleOnAllWorkspaces(true, {
       visibleOnFullScreen: true,
       skipTransformProcessType: true,

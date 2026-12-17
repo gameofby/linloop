@@ -401,7 +401,7 @@ input.addEventListener("keydown", (event) => {
 });
 
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !event.defaultPrevented) {
+  if (event.key === "Escape" && !event.defaultPrevented && !event.isComposing && !composing) {
     event.preventDefault();
     window.linloop.hide();
   }

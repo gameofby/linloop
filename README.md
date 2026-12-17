@@ -97,7 +97,7 @@ For a real network test, run `bun scripts/verify-clean-install.ts`. It installs 
 
 Each section has one result, with its Chinese translation below it. Select **Copy** beside **Grammar** or **Refine**, or select the result text. The Copy control briefly shows **Copied**. It uses the same style as the other result controls and does not add a status row. Press Enter to add a new line. Press `Cmd+Enter` to check the text immediately. Press `Cmd+Shift+Enter` to copy the Refine result. If only a grammar result is available, this shortcut copies that result. Arrow keys move the text cursor.
 
-Press Escape to hide the window. Linloop continues to run. While you record a shortcut, Escape cancels shortcut recording. Clicking elsewhere, switching apps, and pressing the global shortcut again do not hide Linloop. To quit, right-click the Linloop icon in the macOS Dock and select **Quit**. Select the Dock icon or press the shortcut to open a hidden or closed window again.
+When you type with the macOS Chinese input method, select text from the system candidate window next to the caret. During composition, Escape goes to the input method. Press Escape outside composition to hide the window. Linloop continues to run. While you record a shortcut, Escape cancels shortcut recording. Clicking elsewhere, switching apps, and pressing the global shortcut again do not hide Linloop. To quit, right-click the Linloop icon in the macOS Dock and select **Quit**. Select the Dock icon or press the shortcut to open a hidden or closed window again.
 
 For a dictionary result, select the word, its phonetic text (音标), or the speaker icon to hear the English pronunciation. Select the same control again to stop. This uses the built-in macOS voice and does not require a model server.
 
@@ -166,7 +166,7 @@ On macOS, run:
 bun run dist:mac
 ```
 
-The DMG file is `dist/Linloop-<version>-mac.dmg`.
+The DMG file is `dist/Linloop-<version>-mac.dmg`. Replace `<version>` with the version in `package.json` for a local build or the release version without the leading `v` for a GitHub release.
 
 ### macOS build checks
 

@@ -67,7 +67,16 @@ async function run() {
   openWindow();
   assert.ok(win.isVisible(), "Repeated shortcut use must not hide the window");
   await until(() => win.isFocused(), "Shortcut must restore focus");
-  await win.webContents.executeJavaScript("document.getElementById('input').focus()");
+  await win.webContents.executeJavaScript(`{
+    const input = document.getElementById("input");
+    input.focus();
+    input.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    input.dispatchEvent(escape);
+    if (escape.defaultPrevented) throw new Error("Escape must remain available to the input method");
+    input.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+  }`);
+  assert.ok(win.isVisible(), "Escape during composition must keep Linloop visible");
   win.webContents.sendInputEvent({ type: "keyDown", keyCode: "Escape" });
   win.webContents.sendInputEvent({ type: "keyUp", keyCode: "Escape" });
   await until(() => !win.isVisible(), "Escape must hide the window");
