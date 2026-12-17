@@ -28,7 +28,7 @@ async function run() {
   const evaluate = (code) => win.webContents.executeJavaScript(code);
   assert.equal(await evaluate("document.documentElement.lang"), "zh-CN");
   assert.equal(await evaluate("window.linloop.getSettings().then(s => s.uiLanguage)"), "zh");
-  assert.equal(await evaluate("document.querySelector('#grammar-title h2').textContent"), "语法");
+  assert.equal(await evaluate("document.querySelector('#grammar-title h2').textContent"), "语法纠正");
   assert.equal(await evaluate("document.querySelector('#refine-title h2').textContent"), "优化表达");
   await evaluate("document.getElementById('gear').click()");
   await wait(100);
@@ -55,7 +55,7 @@ async function run() {
   assert.equal(await evaluate("input.getAttribute('aria-label')"), "Votre texte");
   assert.equal(await evaluate("document.querySelector('#refine-title h2').textContent"), "Reformulation");
   assert.equal(await evaluate("document.getElementById('settings-save').textContent"), "Terminé");
-  await chooseLanguage("zh", "设置", "语法");
+  await chooseLanguage("zh", "设置", "语法纠正");
   await chooseLanguage("en", "Settings", "Grammar");
   const recorded = await evaluate(`
     document.getElementById('hotkey').focus();
