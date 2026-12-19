@@ -38,7 +38,12 @@ Linloop 是一款适用于 macOS 的英语和法语练习桌面应用。通过�
 
 ## 安装
 
-从[最新版本](https://github.com/gameofby/linloop/releases/latest)下载 Mac 安装包。
+从[最新版本](https://github.com/gameofby/linloop/releases/latest)下载适合你的 Mac 的安装包：
+
+- Apple Silicon：`Linloop-<version>-mac-arm64.dmg`
+- Intel：`Linloop-<version>-mac-x64.dmg`
+
+请将 `<version>` 替换为去掉开头 `v` 的发布版本号。
 
 Linloop 支持运行 macOS 14 或更新版本的 Intel 和 Apple Silicon Mac。打开 `.dmg` 文件，将 **Linloop** 拖入 **Applications（应用程序）**。
 
@@ -166,7 +171,14 @@ bun install
 bun run dist:mac
 ```
 
-DMG 文件为 `dist/Linloop-<version>-mac.dmg`。本地构建时，将 `<version>` 替换为 `package.json` 中的版本号。使用 GitHub 发布版时，填入去掉开头 `v` 的发布版本号。
+该命令会构建两种架构。如需只构建一种架构，运行：
+
+```bash
+bun run dist:mac:arm64
+bun run dist:mac:x64
+```
+
+Apple Silicon 的 DMG 文件为 `dist/Linloop-<version>-mac-arm64.dmg`，Intel 的 DMG 文件为 `dist/Linloop-<version>-mac-x64.dmg`。本地构建时，将 `<version>` 替换为 `package.json` 中的版本号。使用 GitHub 发布版时，填入去掉开头 `v` 的发布版本号。
 
 ### macOS 构建检查
 
@@ -177,12 +189,15 @@ DMG 文件为 `dist/Linloop-<version>-mac.dmg`。本地构建时，将 `<version
 DMG 校验通过不代表 Gatekeeper 会接受其中的应用。可以使用以下命令检查本地构建：
 
 ```bash
-hdiutil verify "dist/Linloop-<version>-mac.dmg"
+hdiutil verify "dist/Linloop-<version>-mac-arm64.dmg"
+hdiutil verify "dist/Linloop-<version>-mac-x64.dmg"
 codesign --verify --deep --strict --verbose=2 dist/mac/Linloop.app
+codesign --verify --deep --strict --verbose=2 dist/mac-arm64/Linloop.app
 spctl --assess --type execute --verbose=4 dist/mac/Linloop.app
+spctl --assess --type execute --verbose=4 dist/mac-arm64/Linloop.app
 ```
 
-请将 `<version>` 替换为 `package.json` 中的版本号。Apple Silicon 构建使用 `dist/mac-arm64`，而非 `dist/mac`；通用构建使用 `dist/mac-universal`。即使签名验证通过，临时签名构建仍预期无法通过 `spctl` 检查。
+请将 `<version>` 替换为 `package.json` 中的版本号。Intel 应用位于 `dist/mac`，Apple Silicon 应用位于 `dist/mac-arm64`。即使签名验证通过，临时签名构建仍预期无法通过 `spctl` 检查。
 
 如需发布可通过 Gatekeeper 的版本，请安装 **Developer ID Application** 证书，或提供 `CSC_LINK` 和 `CSC_KEY_PASSWORD`。同时配置以下公证凭据：
 
@@ -228,9 +243,9 @@ xcrun stapler validate path/to/Linloop.app
 匹配 `v*.*.*` 的标签会触发[发布工作流](.github/workflows/release.yml)。工作流会：
 
 - 从标签设置 `package.json` 中的版本号。
-- 构建适用于 Intel 和 Apple Silicon 的 macOS 通用应用。
-- 将 `.dmg` 文件直接上传到 GitHub Release 草稿。
-- 在 macOS 构建成功后发布版本。包含 `-` 的版本号会标记为预发布版本。
+- 为 Apple Silicon（`arm64`）和 Intel（`x64`）分别构建 macOS 应用。
+- 将两个 `.dmg` 文件直接上传到 GitHub Release 草稿。
+- 在两个 macOS 构建都成功后发布版本。包含 `-` 的版本号会标记为预发布版本。
 
 如需手动构建发布版本，打开 **Actions → Release Builds → Run workflow**。版本输入为可选项；留空时使用 `package.json` 中的版本号。
 

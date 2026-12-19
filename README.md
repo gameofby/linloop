@@ -38,7 +38,12 @@ This project is a prototype. It supports English and French practice. It does no
 
 ## Install
 
-Download the Mac installer from the [latest release](https://github.com/gameofby/linloop/releases/latest).
+Download the installer for your Mac from the [latest release](https://github.com/gameofby/linloop/releases/latest):
+
+- Apple Silicon: `Linloop-<version>-mac-arm64.dmg`
+- Intel: `Linloop-<version>-mac-x64.dmg`
+
+Replace `<version>` with the release version without the leading `v`.
 
 Linloop supports macOS 14 or newer on Intel and Apple Silicon. Open the `.dmg` file. Drag **Linloop** into **Applications**.
 
@@ -166,7 +171,14 @@ On macOS, run:
 bun run dist:mac
 ```
 
-The DMG file is `dist/Linloop-<version>-mac.dmg`. Replace `<version>` with the version in `package.json` for a local build or the release version without the leading `v` for a GitHub release.
+This command builds both architectures. To build one architecture, run:
+
+```bash
+bun run dist:mac:arm64
+bun run dist:mac:x64
+```
+
+The DMG files are `dist/Linloop-<version>-mac-arm64.dmg` for Apple Silicon and `dist/Linloop-<version>-mac-x64.dmg` for Intel. Replace `<version>` with the version in `package.json` for a local build or the release version without the leading `v` for a GitHub release.
 
 ### macOS build checks
 
@@ -177,12 +189,15 @@ An ad-hoc signature does not identify a trusted developer. It does not supply Ap
 A valid DMG checksum does not prove that Gatekeeper will accept the app. To check a local build, run:
 
 ```bash
-hdiutil verify "dist/Linloop-<version>-mac.dmg"
+hdiutil verify "dist/Linloop-<version>-mac-arm64.dmg"
+hdiutil verify "dist/Linloop-<version>-mac-x64.dmg"
 codesign --verify --deep --strict --verbose=2 dist/mac/Linloop.app
+codesign --verify --deep --strict --verbose=2 dist/mac-arm64/Linloop.app
 spctl --assess --type execute --verbose=4 dist/mac/Linloop.app
+spctl --assess --type execute --verbose=4 dist/mac-arm64/Linloop.app
 ```
 
-Replace `<version>` with the version in `package.json`. For an Apple Silicon build, use `dist/mac-arm64` instead of `dist/mac`. For a universal build, use `dist/mac-universal`. An ad-hoc build is expected to fail the `spctl` check, even if signature verification passes.
+Replace `<version>` with the version in `package.json`. The Intel app is in `dist/mac` and the Apple Silicon app is in `dist/mac-arm64`. An ad-hoc build is expected to fail the `spctl` check, even if signature verification passes.
 
 For a release that passes Gatekeeper, install a **Developer ID Application** certificate. Alternatively, supply `CSC_LINK` and `CSC_KEY_PASSWORD`. Supply these notarization credentials:
 
@@ -228,9 +243,9 @@ Release versions use Git tags and `package.json`.
 A tag that matches `v*.*.*` starts the [release workflow](.github/workflows/release.yml). The workflow:
 
 - Sets the `package.json` version from the tag.
-- Builds a universal macOS app for Intel and Apple Silicon.
-- Uploads the `.dmg` file directly to a draft GitHub Release.
-- Publishes the release after the macOS build passes. A version with `-` is a prerelease.
+- Builds separate macOS apps for Apple Silicon (`arm64`) and Intel (`x64`).
+- Uploads both `.dmg` files directly to a draft GitHub Release.
+- Publishes the release after both macOS builds pass. A version with `-` is a prerelease.
 
 To build a release manually, open **Actions → Release Builds → Run workflow**. The version input is optional. If it is empty, the workflow uses `package.json`.
 

@@ -21,7 +21,9 @@
     "verify:flow": "bun scripts/verify-flow.ts",
     "verify:store": "bun scripts/smoke-store.ts",
     "dist": "bun run dist:mac",
-    "dist:mac": "bun run build && bun run icon && electron-builder --mac dmg zip --publish never",
+    "dist:mac": "bun run build && bun run icon && electron-builder --mac dmg zip --arm64 --x64 --publish never",
+    "dist:mac:arm64": "bun run build && bun run icon && electron-builder --mac dmg zip --arm64 --publish never",
+    "dist:mac:x64": "bun run build && bun run icon && electron-builder --mac dmg zip --x64 --publish never",
     "version:set": "bun scripts/set-version.ts",
     "version:bump": "bun scripts/bump-version.ts",
     "verify:language": "bun run build && bun compiled/scripts/verify-language.js",
@@ -57,6 +59,7 @@
       "package.json",
       "node_modules/sql.js/**/*"
     ],
+    "artifactName": "Linloop-${version}-mac-${arch}.${ext}",
     "asarUnpack": [
       "compiled/native/**/*"
     ],
@@ -73,9 +76,6 @@
       "gatekeeperAssess": false,
       "identity": null,
       "minimumSystemVersion": "14.0"
-    },
-    "dmg": {
-      "artifactName": "Linloop-${version}-mac.${ext}"
     }
   }
 }
