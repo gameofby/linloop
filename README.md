@@ -1,81 +1,81 @@
 <p align="center">
-  <img src="build/icon.png" width="112" height="112" alt="Linloop icon">
+  <img src="build/icon.png" width="112" height="112" alt="Linloop 图标">
 </p>
 
 <h1 align="center">Linloop</h1>
 
-<p align="center">Use English and French ∞ Correct mistakes</p>
+<p align="center">用英语和法语 ∞ 改正错误</p>
 
 <p align="center">
-  English · <a href="README.zh-CN.md">简体中文</a>
+  简体中文 · <a href="README.en.md">English</a>
 </p>
 
 https://github.com/user-attachments/assets/04501607-c040-4d21-83a1-fe0680f22ac0
 
-Linloop is a macOS desktop app for English and French practice. Use a keyboard shortcut to open a paper-style editor above your current app. Write a word, sentence, or paragraph to get one grammar correction and one natural rewrite. Linloop uses [Ollama](https://ollama.com) for local inference and downloads models only from its official library.
+Linloop 是一款适用于 macOS 的英语和法语写作桌面应用。按快捷键，即可在当前应用上方打开纸张风格的编辑器。输入单词、句子或段落，即可获得一条语法纠正结果和一条自然改写。Linloop 使用 [Ollama](https://ollama.com) 在本地运行模型，只从 Ollama 官方模型库下载模型。
 
-This project is a prototype. It supports English and French practice. It does not synchronize data between devices.
+项目目前处于原型阶段，支持英语和法语写作，暂不支持跨设备同步。
 
-## Features
+## 功能
 
-- **Model dropdown:** Open the Model dropdown in Settings to select an installed model. Models available for download appear in gray with a Download button in the same row. Initial setup prepares Ollama and the default model.
-- **Qwen defaults:** Apple Silicon uses the Ollama MLX model `qwen3.5:4b-nvfp4`. Intel uses `qwen2.5:0.5b`. Linloop downloads models from the official Ollama library.
-- **Compact controls:** Playback and settings align with the first input line. Settings replace the editor. Preferences starts collapsed.
-- **Interface language:** The interface uses Chinese by default. Open **Preferences** to select 中文, English, or Français. All built-in interface text changes immediately, and Linloop saves the selection. Input language detection is automatic and separate from the interface language.
-- **Paper editor:** Write on plain paper with a standard text font. Input and results use the same Markdown document style. Select Cream, White, or Dark in settings. Cream is the default, with a faint warm tint.
-- **Markdown:** Edit Markdown source in the input. Move focus out of the input to see formatted headings, lists, emphasis, and code. Click the formatted input to edit it again. Results, translations, notes, and the Grammar and Refine headings use rendered Markdown. Raw HTML stays as text. Links show their labels without navigation; images show their descriptions. Copy preserves the result source.
-- **Paragraph input:** Press Enter for a new line. After a 0.5-second pause, Linloop generates results below your writing. The window expands to show the initial **Generating…** status in full. Each request replaces the previous output; late responses from older requests do not replace current results. Long drafts and the paper can scroll.
-- **Automatic language:** Linloop detects English or French for each input with the macOS language recognizer. Grammar and Refine stay in the detected language. Short or shared words can be ambiguous; a sentence gives the recognizer more context.
-- **Grammar:** Correct spelling and grammar. The Chinese interface shows this section as **语法纠正**.
-- **Refine:** Improve wording without summarizing. The prompt requires all facts, questions, time qualifiers, and negations to remain. If the input needs no change, the result can stay the same. A missing question mark or underscore identifier triggers one retry; a repeated failure shows an error. These checks do not verify all changes in meaning. For English input, the model uses stored words, sentence patterns, and common word combinations as context.
-- **Results as they arrive:** Read each result while the model generates it. The model name appears as a tiny note at the bottom right.
-- **Copy results:** Select **Copy** beside a result to copy the result text. Then paste it into another app.
-- **macOS Dictionary (English only):** Look up a word or fixed expression first. Read a short entry with Chinese translations. If no entry is available, Linloop uses the selected local model.
-- **macOS speech:** Select the speaker icon beside the input or a result to hear it. Speech uses a macOS voice and works without a network connection. Select the stop icon to stop speech. Speech also stops when the window closes or hides.
-- **Dictionary pronunciation:** Select the dictionary word, phonetic text, or speaker icon to hear the English word with the macOS system voice. Select it again to stop.
-- **Window access:** Starting Linloop opens the paper with a blinking text cursor in the input. Open or focus the window with `Cmd+Shift+L`. Opening the window from the Dock or shortcut returns to the input, ready to type. It stays visible when you click elsewhere or switch to a full-screen app.
-- **Chinese translations:** Read the Chinese translation below each English or French result. Linloop requests a missing translation again. If that request fails, it shows an error below the result text.
+- **模型下拉菜单：** 在设置中打开模型下拉菜单，可直接选择已安装的模型。可下载的模型以灰色显示，同行提供下载按钮。初始化会准备 Ollama 和默认模型。
+- **Qwen 默认模型：** Apple Silicon 使用 Ollama MLX 模型 `qwen3.5:4b-nvfp4`，Intel 使用 `qwen2.5:0.5b`。Linloop 只从 Ollama 官方模型库下载模型。
+- **紧凑控件：** 播放和设置按钮与输入首行对齐。设置页替换编辑器。偏好设置默认折叠。
+- **界面语言：** 界面默认使用中文。展开 **偏好设置** 后，可选择中文、English 或 Français。所有内置界面文字会立即切换，Linloop 会保存选择。输入语言仍自动识别，与界面语言相互独立。
+- **纸张编辑器：** 使用纯净纸张和标准正文字体，输入与结果采用一致的 Markdown 文档样式。可在设置中选择米白、白色或深色，默认使用米白纸张。
+- **Markdown：** 在输入区编辑 Markdown 源码。移出焦点后，显示格式化的标题、列表、强调和代码；点击格式化的输入内容可继续编辑。结果、翻译、说明以及语法纠正和优化表达标题均渲染为 Markdown。原始 HTML 按文本显示，链接仅显示文字且不会跳转，图片显示描述。复制时保留结果源码。
+- **段落输入：** 按 Enter 换行。停止输入 0.5 秒后，Linloop 在原文下方生成结果。开始生成时，窗口会调整高度，完整显示 **正在生成…** 状态。每次请求均替换原有输出，旧请求的延迟响应不会覆盖当前结果。长文本输入区和纸张页面均可滚动。
+- **自动识别语言：** Linloop 使用 macOS 语言识别器，逐次识别输入是英语还是法语。语法纠正和优化表达保持识别出的语言。过短或两种语言共用的单词可能有歧义，完整句子可提供更多识别上下文。
+- **语法纠正：** 修正拼写和语法错误。
+- **优化表达：** 改善表达，不做摘要。提示词要求保留全部事实、问句、时间限定和否定含义。如果原文无需改动，结果可以保持不变。结果缺少问号或含下划线的标识符时，会重试一次；再次失败则显示错误。这些检查不能验证所有语义变化。英语输入时，将已存储的单词、句型和常用搭配作为模型上下文。
+- **流式结果：** 模型生成过程中即可阅读结果，模型名称以小字显示在右下角。
+- **复制结果：** 点击结果旁的 **复制** 即可复制结果文本，再粘贴到其他应用。
+- **macOS 词典（仅限英语）：** 优先查询单词或固定表达，显示简短释义和中文翻译。没有词条时，使用所选本地模型。
+- **macOS 朗读：** 点击输入框或结果旁的扬声器图标即可朗读。朗读使用系统语音，支持离线使用。点击停止图标可停止朗读；窗口关闭或隐藏时也会停止。
+- **词典发音：** 点击词典中的单词、音标或扬声器图标，使用 macOS 系统语音朗读英文。再次点击即可停止。
+- **快捷调用：** 启动 Linloop 后会打开纸张，输入区显示闪动的文字光标。使用 `Cmd+Shift+L` 打开窗口或将焦点移回窗口。通过程序坞或快捷键打开窗口时，会返回输入区，可直接输入。点击其他位置或切换到全屏应用时，窗口保持显示。
+- **中文翻译：** 每条英文或法文结果下方显示中文翻译。缺少翻译时，Linloop 会再次请求翻译；如果请求失败，会在结果文本下方显示错误提示。
 
-## Install
+## 安装
 
-Download the installer for your Mac from the [latest release](https://github.com/gameofby/linloop/releases/latest):
+从[最新版本](https://github.com/gameofby/linloop/releases/latest)下载适合你的 Mac 的安装包：
 
-- Apple Silicon: `Linloop-<version>-mac-arm64.dmg`
-- Intel: `Linloop-<version>-mac-x64.dmg`
+- Apple Silicon：`Linloop-<version>-mac-arm64.dmg`
+- Intel：`Linloop-<version>-mac-x64.dmg`
 
-Replace `<version>` with the release version without the leading `v`.
+请将 `<version>` 替换为去掉开头 `v` 的发布版本号。
 
-Linloop supports macOS 14 or newer on Intel and Apple Silicon. Open the `.dmg` file. Drag **Linloop** into **Applications**.
+Linloop 支持运行 macOS 14 或更新版本的 Intel 和 Apple Silicon Mac。打开 `.dmg` 文件，将 **Linloop** 拖入 **Applications（应用程序）**。
 
-macOS is the only supported platform. Windows support is suspended. New releases contain a Mac installer only.
+目前仅支持 macOS。新版本只提供 Mac 安装包。
 
-When you first use Grammar or Refine without a model, Linloop can set up local AI for you. See [Set up local AI](#set-up-local-ai).
+首次在没有模型的情况下使用语法纠正或优化表达时，Linloop 可以协助配置本地 AI。详见[配置本地 AI](#配置本地-ai)。
 
-The macOS builds use ad-hoc signatures. They do not have Apple notarization. Gatekeeper can block a downloaded copy. If you trust the copy, try to open it. Then use **System Settings → Privacy & Security → Open Anyway**, if available. See [macOS build checks](#macos-build-checks) for more information.
+macOS 安装包使用临时签名，未经过 Apple 公证。下载后可能被 Gatekeeper 拦截。如果你信任该副本，请先尝试打开，再前往 **系统设置 → 隐私与安全性 → 仍要打开**（如果系统提供此选项）。
 
-## Set up local AI
+## 配置本地 AI
 
-If Grammar or Refine needs the default model and Linloop finds no supported local models, Settings opens the Model dropdown and shows the recommended model and its download size. Select **Download default model** to install Ollama if needed and download the model. Linloop uses the model to check your draft automatically when setup finishes. Select **Not now** to return to your draft before the download starts.
+如果语法纠正或优化表达需要默认模型，而 Linloop 没有找到受支持的本地模型，设置会展开模型下拉菜单，并显示推荐模型和下载大小。点击 **下载默认模型** 下载模型，并在需要时安装 Ollama。配置完成后，Linloop 会使用该模型自动检查草稿。点击 **暂不** 可在下载开始前返回草稿。
 
-To set up from Settings directly:
+也可以直接从设置配置：
 
-1. Select the gear icon beside the input.
-2. Open the **Model** dropdown. Select **Download** next to the default model to install Ollama if needed and download the model.
-3. Wait for **Ready**. If the default model is already installed, its row has a selection control. Linloop reuses the installed runtime and model.
+1. 点击输入区旁的齿轮图标。
+2. 打开模型下拉菜单，点击默认模型旁的 **下载**。Linloop 会在需要时安装 Ollama，并下载模型。
+3. 等待 **已就绪**。如果默认模型已安装，可在该行直接选用。Linloop 会复用已安装的运行环境和模型。
 
-Setup shows a live progress bar. Runtime downloads show the percentage and downloaded size. Model downloads show the current layer percentage and downloaded size. If setup stops, select **Continue setup** next to the default model. For an interrupted download of another model, select **Resume download** next to that model. Linloop keeps partial runtime downloads and asks Ollama to resume missing model data. A verified runtime archive is reused after an extraction failure. Extraction uses a temporary directory; incomplete files are not used as an installed runtime. A runtime from an older Linloop version is reused only after its service passes a health check. Keep the `local-ai` directory to retain this progress.
+安装时显示动态进度条。运行环境下载显示百分比和已下载大小，模型下载显示当前数据层的百分比和已下载大小。如果默认模型的设置中断，点击该行的 **继续设置**。其他模型的下载中断时，点击该行的 **继续下载**。Linloop 会在重新开始后继续剩余下载。请保留本地 AI 数据以保留这些进度。
 
-On Apple Silicon, the default is [Qwen3.5 4B NVFP4](https://ollama.com/library/qwen3.5:4b-nvfp4), about 4.0 GB. On Intel, the default is [Qwen2.5 0.5B](https://ollama.com/library/qwen2.5:0.5b), about 398 MB. Allow additional space for the runtime. Downloads require an internet connection. Installed models run locally.
+Apple Silicon 的默认模型为 [Qwen3.5 4B NVFP4](https://ollama.com/library/qwen3.5:4b-nvfp4)，约 4.0 GB。Intel 的默认模型为 [Qwen2.5 0.5B](https://ollama.com/library/qwen2.5:0.5b)，约 398 MB。运行环境需要额外空间。下载需要联网，已安装模型在本地运行。
 
-If the selected model is missing when Grammar or Refine runs, Linloop opens Settings and keeps your draft. Follow the prompt to select an installed model or download one from the **Model** dropdown. If you set up a model manually, you can close Settings and press `Cmd+Enter` to check your draft again.
+运行语法纠正或优化表达时，如果缺少当前选用的模型，Linloop 会打开设置并保留草稿。按提示在模型下拉菜单中选择已安装的模型或下载模型。如果手动配置模型，完成后可以关闭设置并按 `Cmd+Enter` 重新检查草稿。
 
-### Add or switch a model
+### 添加或切换模型
 
-1. Open the **Model** dropdown in Settings. On Apple Silicon, the **Add model** rows list the supported smaller MLX models. On Intel, use **Add model** to enter another official Ollama library name.
-2. Select **Download** in the model row or in the **Add model** form. Linloop adds the model to the installed choices when the download finishes. Your current selection stays active.
-3. Select an installed model to use it. Linloop saves your choice and closes the dropdown.
+1. 打开设置中的模型下拉菜单。在 Apple Silicon 上，**添加模型** 下方列出支持的较小 MLX 模型。在 Intel 上，可以通过 **添加模型** 输入 Ollama 官方模型库中的其他名称。
+2. 点击模型同行或 **添加模型** 表单中的 **下载**。下载完成后，该模型会成为可选项，当前选择仍然有效。
+3. 选择已安装的模型即可使用。Linloop 会保存选择并收起下拉菜单。
 
-| Apple Silicon download option | Approximate download size |
+| Apple Silicon 可选模型 | 下载大小（约） |
 | --- | ---: |
 | `qwen3.5:2b-mxfp8` | 3.1 GB |
 | `qwen3.5:2b-nvfp4` | 2.5 GB |
@@ -83,170 +83,37 @@ If the selected model is missing when Grammar or Refine runs, Linloop opens Sett
 | `qwen3.5:0.8b-mxfp8` | 1.2 GB |
 | `qwen3.5:0.8b-nvfp4` | 1.0 GB |
 
-To download a model other than the default model, first set up Ollama. Downloads are restricted to `registry.ollama.ai/library`. Custom namespaces, external registries, URLs, and local paths are not supported. The list shows installed models that Linloop supports on your Mac. There is no service-address setting.
+下载默认模型以外的模型前，请先设置 Ollama。下载仅允许访问 `registry.ollama.ai/library`，不支持自定义命名空间、外部模型仓库、网址或本地路径。列表会显示已安装且受 Linloop 支持的模型，不提供服务地址设置。
 
-Linloop reuses a local Ollama service at `127.0.0.1:11434` or an installed executable. It can start an existing runtime to check local models without downloading them. If no runtime exists, initial setup installs a pinned, checksum-verified runtime in the Electron `userData` directory under `local-ai`. An app-managed runtime keeps its models there; an existing Ollama installation keeps its own storage. Linloop stops processes it started when it quits and leaves external services running.
+Linloop 可以复用本机已安装的 Ollama。退出时只停止 Linloop 自己启动的进程，不停止外部服务。运行环境按需安装，不包含在应用安装包内。
 
-The runtime is installed on demand rather than included in the app installer. See [runtime embedding research](docs/research/local-ai-embedding.md) for the size and platform review.
+在 Apple Silicon 上，Linloop 只使用上文列出的 Ollama MLX 模型。升级后，如果之前选用的模型不受支持，Linloop 会改用默认模型。已有模型文件、快捷键、主题、词典选项和已存储词汇都会保留。
 
-On Apple Silicon, Linloop uses only the listed Ollama MLX models. When you upgrade, an unsupported model selection resets to the default. Linloop keeps existing model files, hotkeys, themes, dictionary options, and stored vocabulary.
+## 使用方法
 
-For a real network test, run `bun scripts/verify-clean-install.ts`. It installs the official runtime and default model in a separate temporary directory on port `21437`, interrupts each download, restarts the service, and checks inference and repeat setup. It needs internet access and additional disk space. Set `LINLOOP_INSTALL_TEST_CHUNK_MIB=8` to repeat the model interruption after each further 8 MiB. Set `LINLOOP_INSTALL_TEST_ROOT` to the printed test directory to continue that isolated test. The script prints the test directory; remove that directory after the test if you do not need its downloaded files.
+1. 启动 Linloop。
+2. 按 `Cmd+Shift+L`。
+3. 输入英语或法语单词、句子或段落。停止输入 0.5 秒后，阅读以识别出的语言生成的 **语法纠正** 和 **优化表达** 结果。
+4. 点击结果旁的 **复制**，将结果文本复制并粘贴到目标应用。
 
-## Use Linloop
+每个区域显示一条英文或法文结果及其下方的中文翻译。点击 **语法纠正** 或 **优化表达** 结果旁的 **复制** 即可复制结果文本，也可以直接点击结果文字。复制后，复制控件会短暂显示 **已复制**。该控件与其他结果控件使用一致的样式，不会新增一行状态提示。按 Enter 换行，按 `Cmd+Enter` 立即检查文本，按 `Cmd+Shift+Enter` 复制优化表达结果。如果只有语法纠正结果，此复制快捷键会复制该结果。方向键用于移动文本光标。
 
-1. Start Linloop.
-2. Press `Cmd+Shift+L`.
-3. Write a word, sentence, or paragraph in English or French. Pause for 0.5 seconds. Read the **Grammar** and **Refine** results in the detected language.
-4. Select **Copy** beside the result. Paste it into your target app.
+使用 macOS 中文输入法时，可在光标旁的系统候选窗中选词。拼音组字期间，Escape 由输入法处理。结束组字后，按 Escape 可隐藏窗口，Linloop 会继续运行。录制快捷键时，Escape 用于取消录制。点击其他位置、切换应用或再次按全局快捷键都不会隐藏 Linloop。如需退出，请右键点击 macOS 程序坞中的 Linloop 图标，选择 **退出**。点击程序坞图标或按快捷键，可重新打开已隐藏或关闭的窗口。
 
-Each section has one result, with its Chinese translation below it. Select **Copy** beside **Grammar** or **Refine**, or select the result text. The Copy control briefly shows **Copied**. It uses the same style as the other result controls and does not add a status row. Press Enter to add a new line. Press `Cmd+Enter` to check the text immediately. Press `Cmd+Shift+Enter` to copy the Refine result. If only a grammar result is available, this shortcut copies that result. Arrow keys move the text cursor.
+对于词典结果，点击单词、音标或扬声器图标即可听到英文发音。再次点击同一控件即可停止。此功能使用 macOS 内置语音，无需运行模型服务。
 
-When you type with the macOS Chinese input method, select text from the system candidate window next to the caret. During composition, Escape goes to the input method. Press Escape outside composition to hide the window. Linloop continues to run. While you record a shortcut, Escape cancels shortcut recording. Clicking elsewhere, switching apps, and pressing the global shortcut again do not hide Linloop. To quit, right-click the Linloop icon in the macOS Dock and select **Quit**. Select the Dock icon or press the shortcut to open a hidden or closed window again.
+修改快捷键：
 
-For a dictionary result, select the word, its phonetic text (音标), or the speaker icon to hear the English pronunciation. Select the same control again to stop. This uses the built-in macOS voice and does not require a model server.
+1. 点击齿轮图标，展开 **偏好设置**。
+2. 点击快捷键输入框，按下新的组合键。
+3. 点击 **完成**。
 
-To change the keyboard shortcut:
+如果组合键不可用，原快捷键会继续生效。点击快捷键旁的重置箭头，再点击 **完成**，可恢复默认快捷键。将指针移至输入区，可通过工具提示查看已保存的快捷键。
 
-1. Select the gear icon and open **Preferences**.
-2. Select the shortcut field. Press a new key combination.
-3. Select **Done**.
+在 macOS 上，如果系统为全局快捷键请求辅助功能权限，请允许访问。
 
-If the key combination is unavailable, the current shortcut stays active. To restore the default, select the reset arrow beside the shortcut, then **Done**. Move the pointer over the input to see the saved shortcut in a tooltip.
+拖动编辑器或设置窗口四周的空白边缘即可移动窗口。也可以拖动编辑器的分区标题，或将窗口拖到扩展显示器。可拖动区域显示张开的手形指针，拖动时显示握紧的手形指针。
 
-On macOS, allow Accessibility access if the system requests it for the global shortcut.
+点击齿轮图标可切换已安装的模型。展开 **偏好设置** 可修改界面语言、快捷键、词典优先查询选项和纸张主题。界面默认使用中文。选择中文、English 或 Français，可立即切换所有内置界面文字。每次输入和朗读均自动识别语言，与界面语言相互独立。法语输入使用所选本地模型，不查询英语词典，也不使用已存储的英语词汇库。直接输入另一种语言即可切换英语和法语。输入区没有占位文字，下方也不显示触发操作提示。
 
-To move the editor or Settings window, drag any of its four blank margins. You can also drag a section heading in the editor. You can drag it between the Mac display and an extended display. An open hand shows where you can drag. A closed hand shows while you drag.
-
-Select the gear icon to choose an installed model. Open **Preferences** for the interface language, shortcut, dictionary lookup option, or paper theme. The interface uses Chinese by default. Select 中文, English, or Français to change all built-in interface text immediately. Language detection is automatic for each input and for pronunciation. French input uses the selected local model and does not use the English dictionary or stored English word bank. Switch between English and French by writing in the other language. The input has no placeholder or trigger instructions below it.
-
-French speech uses an installed French macOS voice. If no French voice is available, install one in macOS System Settings. English speech uses the system voice.
-
-Linloop stores data in `linloop.sqlite` in the Electron `userData` directory.
-
-## Run from source
-
-Install [Bun](https://bun.sh). Set up local AI through settings as described above. Then run these commands from the repository directory:
-
-```bash
-bun install
-bun start
-```
-
-To check the TypeScript code, run:
-
-```bash
-bun run typecheck
-```
-
-To check the input caret on launch, input focus during page loading and Dock activation, window focus, full-screen transitions, Escape, and native window controls, run `bun run verify:window`. To check Markdown rendering, source editing, paragraph input, the pause before results, matching fonts, scrolling, translations, copy feedback, and result controls in all three paper themes, run `bun run verify:results`. Run `bun run verify:translation` to check English and French translation recovery, automatic language detection, output replacement, dictionary bypass, and French copy controls through the full app with a local test server. These checks open temporary Electron windows and do not require an installed model. The window check temporarily opens a full-screen test window.
-
-Run `bun run verify:settings` to check the default Chinese interface, live Chinese, English, and French UI labels, hotkey handling, and the saved interface language.
-
-Run `bun run verify:language` to check native detection of English and French, short words, French without accents, Markdown, and language switches.
-
-Run `bun run verify:local-ai` for official-library restrictions, runtime checksums, separate setup and download flows, and installed-model reuse. Run `bun run verify:resume` for interrupted downloads, ignored Range requests, incomplete extraction, and archive reuse after extraction failure. Run `bun run verify:reuse` to confirm that repeat initialization sends no pull request. Run `bun run verify:ai-settings` for compact layout, initialization progress and retry, downloads and direct selection of installed models from the model dropdown, collapsed preferences, four draggable settings margins, and missing-model recovery, including default model confirmation and automatic draft retry. These checks use fixtures and do not download runtimes or models. The Mac release workflow runs type checks and the local AI, resume, and reuse checks before building the installer.
-
-To check macOS speech, run the command below. It plays short speech samples. A model server is not necessary for this check.
-
-```bash
-bun run verify:speech
-```
-
-## Agent workflow
-
-Matt Pocock’s engineering skills use GitHub Issues in `gameofby/linloop`, the default triage labels, and one root glossary with `docs/adr/` for decisions. See [AGENTS.md](AGENTS.md) and the configuration in [docs/agents](docs/agents).
-
-## Build installers
-
-Install the dependencies before you build an installer:
-
-```bash
-bun install
-```
-
-On macOS, run:
-
-```bash
-bun run dist:mac
-```
-
-This command builds both architectures. To build one architecture, run:
-
-```bash
-bun run dist:mac:arm64
-bun run dist:mac:x64
-```
-
-The DMG files are `dist/Linloop-<version>-mac-arm64.dmg` for Apple Silicon and `dist/Linloop-<version>-mac-x64.dmg` for Intel. Replace `<version>` with the version in `package.json` for a local build or the release version without the leading `v` for a GitHub release.
-
-### macOS build checks
-
-The packaging hook in `scripts/sign-mac.cjs` applies ad-hoc signatures to the completed app and its nested code. The project uses electron-builder 25. This version does not support `mac.identity: "-"` directly. The hook supplies the ad-hoc signatures when `mac.identity` is `null`.
-
-An ad-hoc signature does not identify a trusted developer. It does not supply Apple notarization. The release workflow also uses ad-hoc signatures. The `gatekeeperAssess: false` setting controls a build check only. It does not disable Gatekeeper on the user's Mac.
-
-A valid DMG checksum does not prove that Gatekeeper will accept the app. To check a local build, run:
-
-```bash
-hdiutil verify "dist/Linloop-<version>-mac-arm64.dmg"
-hdiutil verify "dist/Linloop-<version>-mac-x64.dmg"
-codesign --verify --deep --strict --verbose=2 dist/mac/Linloop.app
-codesign --verify --deep --strict --verbose=2 dist/mac-arm64/Linloop.app
-spctl --assess --type execute --verbose=4 dist/mac/Linloop.app
-spctl --assess --type execute --verbose=4 dist/mac-arm64/Linloop.app
-```
-
-Replace `<version>` with the version in `package.json`. The Intel app is in `dist/mac` and the Apple Silicon app is in `dist/mac-arm64`. An ad-hoc build is expected to fail the `spctl` check, even if signature verification passes.
-
-For a release that passes Gatekeeper, install a **Developer ID Application** certificate. Alternatively, supply `CSC_LINK` and `CSC_KEY_PASSWORD`. Supply these notarization credentials:
-
-- `APPLE_ID`
-- `APPLE_APP_SPECIFIC_PASSWORD`
-- `APPLE_TEAM_ID`
-
-With electron-builder 25, use these settings for the build:
-
-```bash
-CSC_IDENTITY_AUTO_DISCOVERY=true bun run dist:mac \
-  -c.mac.identity="YOUR NAME (TEAMID)" \
-  -c.mac.hardenedRuntime=true -c.mac.notarize=true \
-  -c.forceCodeSigning=true
-```
-
-Supply the same credentials and settings in the macOS release workflow before you publish a notarized release. Check the app with `codesign` and `spctl`. Check the attached notarization ticket with:
-
-```bash
-xcrun stapler validate path/to/Linloop.app
-```
-
-## Publish a release
-
-Release versions use Git tags and `package.json`.
-
-1. Use `patch` for each release. Use `minor` or `major` only when explicitly requested:
-
-   ```bash
-   bun run version:bump patch
-   ```
-
-   The script updates `package.json`, creates a commit, and creates an annotated tag.
-
-2. Push the commit and the tag. Use the tag that the script prints:
-
-   ```bash
-   git push origin HEAD:main vX.Y.Z
-   ```
-
-   Replace `vX.Y.Z` with the exact tag printed by the version command.
-
-A tag that matches `v*.*.*` starts the [release workflow](.github/workflows/release.yml). The workflow:
-
-- Sets the `package.json` version from the tag.
-- Builds separate macOS apps for Apple Silicon (`arm64`) and Intel (`x64`).
-- Uploads both `.dmg` files directly to a draft GitHub Release.
-- Publishes the release after both macOS builds pass. A version with `-` is a prerelease.
-
-To build a release manually, open **Actions → Release Builds → Run workflow**. The version input is optional. If it is empty, the workflow uses `package.json`.
-
-Use `vX.Y.Z` tags for releases. Do not use `build-<sha>` tags.
+法语朗读使用已安装的 macOS 法语语音。如果没有可用的法语语音，请在 macOS 系统设置中安装。英语朗读使用系统语音。

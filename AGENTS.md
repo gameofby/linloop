@@ -2,7 +2,7 @@ Always follow ASD-STE100 with technical sessions.
 
 For changes to user-visible behavior, supported platforms, installation, builds, or releases:
 
-1. Update `README.md` and `README.zh-CN.md` in the same change. Keep their instructions consistent.
+1. Update `README.md` and `README.en.md` in the same change. Keep their instructions consistent.
 2. Check both files against the implementation, `package.json`, and the release workflow. Check features, controls, platform support, commands, and download names.
 3. Use version placeholders for examples that must remain valid across releases. Explain how to replace each placeholder.
 4. Before a release commit, tag, or push, review the README diff against the release changes. Complete the documentation updates before publication. Release notes do not replace README updates.
