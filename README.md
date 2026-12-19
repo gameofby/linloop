@@ -22,8 +22,6 @@ https://github.com/user-attachments/assets/04501607-c040-4d21-83a1-fe0680f22ac0
 
 Apple Silicon Mac 选择 `arm64`，Intel Mac 选择 `x64`。需要 macOS 14 或更新版本。打开安装包，将 Linloop 拖进“应用程序”。
 
-安装包使用临时签名。第一次打开时如果被系统阻止，请前往 **系统设置 → 隐私与安全性 → 仍要打开**。
-
 ## 使用
 
 1. 启动 Linloop，按 `Cmd+Shift+L` 打开编辑器。

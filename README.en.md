@@ -22,8 +22,6 @@ All models run on your Mac.
 
 Choose `arm64` for Apple Silicon and `x64` for Intel. Linloop needs macOS 14 or newer. Open the installer and move Linloop to Applications.
 
-The installer uses an ad-hoc signature. If macOS blocks the first launch, open **System Settings → Privacy & Security → Open Anyway**.
-
 ## Use
 
 1. Open Linloop. Press `Cmd+Shift+L` to open the editor.
