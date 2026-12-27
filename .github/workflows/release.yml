@@ -120,9 +120,9 @@ jobs:
           for pair in mac-arm64:arm64 mac:x86_64; do
             app="dist/${pair%:*}/Linloop.app"
             arch="${pair#*:}"
-            xcrun lipo -verify_arch "$arch" "$app/Contents/MacOS/Linloop"
+            xcrun lipo "$app/Contents/MacOS/Linloop" -verify_arch "$arch"
             eudic="$app/Contents/Resources/app.asar.unpacked/compiled/native/eudic"
-            xcrun lipo -verify_arch "$arch" "$eudic"
+            xcrun lipo "$eudic" -verify_arch "$arch"
             "$eudic" --version
             codesign --verify --deep --strict "$app"
           done
