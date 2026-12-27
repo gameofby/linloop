@@ -22,9 +22,15 @@ localAI.downloadModel = async (model, report) => {
   await new Promise((resolve, reject) => { finish = resolve; fail = reject; });
   models.push(model);
 };
-localAI.deleteModel = async model => {
+const originalFetch = globalThis.fetch;
+globalThis.fetch = async (url, options) => {
+  if (!String(url).endsWith("/api/delete")) return originalFetch(url, options);
+  assert.equal(options.method, "DELETE");
+  assert.equal(JSON.parse(String(options.body)).model, extra);
   deletions++;
-  models.splice(models.indexOf(model), 1);
+  await new Promise((resolve, reject) => { finish = resolve; fail = reject; });
+  models.splice(models.indexOf(extra), 1);
+  return new Response(null, { status: 204 });
 };
 localAI.LocalAI.prototype.ollamaBinary = () => installed ? "/fixture/ollama" : undefined;
 localAI.LocalAI.prototype.models = async () => installed
@@ -229,19 +235,37 @@ async function run() {
   assert.equal(await js("input.value"), "Keep this draft.");
   assert.equal(store.getSettings().model, localAI.DEFAULT_MODEL);
   assert.deepEqual(requests, ["grammar", "refine"].map(mode => ({ mode, text: "Keep this draft.", model: localAI.DEFAULT_MODEL })));
+  localAI.LocalAI.prototype.startRuntime = async () => {};
   models.push(extra);
-  await js("refreshAIStatus(); modelSelect.click()");
+  await js("openSettings()");
+  await js("modelSelect.click()");
+  const barVisible = () => js("document.getElementById('model-progress').checkVisibility()");
   const remove = model => `modelRow(${JSON.stringify(model)}).querySelector('button[data-delete]')`;
   assert.equal(await js(`${remove(localAI.DEFAULT_MODEL)}.disabled`), true);
   assert.equal(await js(`${remove(extra)}.disabled`), false);
   await assert.rejects(js(`window.linloop.deleteModel(${JSON.stringify(localAI.DEFAULT_MODEL)})`), /Switch models/);
   fs.writeFileSync(path.join(out, "model-delete.png"), (await win.capturePage()).toPNG());
   await js(`${remove(extra)}.click()`);
-  await until(() => deletions === 1 && !models.includes(extra));
-  await until(() => js(`${remove(extra)} === null`));
-  assert.equal(await js("downloadStatus.textContent"), `${extra} deleted.`);
-  console.log("PASS: downloaded-only model selection, row downloads and deletion, active-model protection, drag margins, model recovery, download confirmation and decline, setup retry, and automatic draft retry");
+  await until(() => deletions === 1);
+  fail(new Error("Deletion interrupted"));
+  await until(() => js("downloadStatus.textContent.includes('Deletion interrupted') && !modelSettings.disabled"));
+  assert.equal(await barVisible(), false);
+  await js("window.linloop.setSettings({ uiLanguage: 'zh' }).then(() => applyLanguage('zh'))");
+  await js(`${remove(extra)}.click()`);
+  await until(() => deletions === 2);
+  await until(() => js("downloadStatus.textContent.includes('正在删除模型')"));
+  assert.equal(await barVisible(), false, "Deletion must not start the download bar");
+  await js("closeSettings(); openSettings()");
+  assert.equal(await js("modelSettings.disabled"), true);
+  assert.equal(await barVisible(), false);
+  finish();
+  await until(() => js(`${remove(extra)} === null && !modelSettings.disabled`));
+  assert.equal(await barVisible(), false);
+  assert.equal(await js("downloadStatus.textContent"), "");
+  assert.equal(await js("downloadStatus.checkVisibility()"), false);
+  console.log("PASS: downloaded-only model selection, download progress, deletion retry and status cleanup, active-model protection, drag margins, model recovery, download confirmation and decline, setup retry, and automatic draft retry");
 }
 run().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => {
+  globalThis.fetch = originalFetch;
   fs.rmSync(dir, { recursive: true, force: true }); app.exit(process.exitCode || 0);
 });

@@ -53,7 +53,7 @@ Eudic needs an internet connection. Linloop sends single-word queries to Eudic. 
 
 On first use, Linloop helps you download Ollama and the default model. The default model is about 4 GB on Apple Silicon and about 398 MB on Intel.
 
-Open the list in **Settings → Model**. Select **Download** next to a model. After the download, click the model name to use it. To remove the active model, select a different model first. Then click **Delete**. On Apple Silicon, you can also download smaller Qwen models. On Intel, you can add models from the official Ollama library. Linloop downloads models only from the official Ollama library.
+Open the list in **Settings → Model**. Select **Download** next to a model. After the download, click the model name to use it. To remove the active model, select a different model first. Then click **Delete**. The model disappears from the installed list when deletion finishes. The progress bar shows setup and downloads only. On Apple Silicon, you can also download smaller Qwen models. On Intel, you can add models from the official Ollama library. Linloop downloads models only from the official Ollama library.
 
 This is a prototype. It does not synchronize data between devices.
 

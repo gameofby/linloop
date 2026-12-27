@@ -936,7 +936,7 @@ async function refreshAIStatus(focusRecovery = false) {
       ? t("continueSetup")
       : offerDefaultSetup ? t("downloadDefaultModelAria", { model: state.defaultModel }) : t("download"));
     renderModelList(state);
-    if (state.busy) updateDownloadProgress(state.message);
+    updateDownloadProgress(state.message, state.busy && !state.operation.startsWith("delete:"));
     if (modelRecoveryRequest != null) guideModelRecovery(state, focusRecovery);
   } catch (error) {
     if (id !== aiStatusRequest) return;
@@ -984,6 +984,7 @@ function updateDownloadProgress(message, active = true) {
   else bar.removeAttribute("value");
 }
 window.linloop.onAIProgress(progress => {
+  if (progress.action === "delete") return;
   updateDownloadProgress(progress.message);
   showFieldStatus(downloadStatus, `${progress.model}: ${progress.message}`);
   resize();
@@ -1034,14 +1035,15 @@ async function downloadModel(model) {
 async function removeModel(model) {
   if (aiWorking || !model) return;
   setAIWorking(true);
-  showFieldStatus(downloadStatus, "");
+  showFieldStatus(downloadStatus, `${model}: ${t("deletingModel")}`);
+  resize();
   try {
     await window.linloop.deleteModel(model);
-    showFieldStatus(downloadStatus, t("modelDeleted", { model }));
+    showFieldStatus(downloadStatus, "");
   } catch (error) {
     showFieldStatus(downloadStatus, error.message);
   } finally {
-    aiWorking = false;
+    setAIWorking(false);
     await refreshAIStatus();
   }
 }
