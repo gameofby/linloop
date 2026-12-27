@@ -30,6 +30,7 @@ inputPreview.addEventListener("keydown", (event) => {
 const statusEl = document.getElementById("status");
 const modelNoteEl = document.getElementById("model-note");
 const dictionaryEl = document.getElementById("dictionary");
+const eudicWordEl = document.getElementById("eudic-word");
 const assistEl = document.getElementById("assist");
 const grammarResultsEl = document.getElementById("grammar-results");
 const refineResultsEl = document.getElementById("refine-results");
@@ -160,6 +161,7 @@ function resultRows(items, section, selectedIndex = -1) {
         </button>
         <button class="copy" data-section="${section}" data-i="${i}" title="${escapeHtml(t("copyResult"))}" aria-label="${escapeHtml(copyAriaLabel(section))}" ${item.complete === false ? "disabled" : ""}>${escapeHtml(t("copy"))}</button>
         ${speechAvailable ? `<button class="speech" data-key="${key}" data-section="${section}" data-i="${i}" title="${escapeHtml(t("pronounceSuggestion", { number: i + 1 }))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4.5 10H2v4h2.5L9 17V7Z"/><path d="M13 8.5a5 5 0 0 1 0 7M16 5.5a9 9 0 0 1 0 13"/></svg></button>` : ""}
+        <div class="eudic-matches hidden"></div>
       </div>`;
   }).join("");
 }
@@ -279,6 +281,65 @@ function escapeHtml(value) {
     .replaceAll('"', "&quot;");
 }
 
+function clearEudicWord() {
+  eudicWordEl.replaceChildren();
+  eudicWordEl.classList.add("hidden");
+}
+
+async function showEudicWord({ word, language }, id) {
+  const status = await window.linloop.eudicWordStatus(word, language);
+  if (id !== inflight) return;
+  const control = document.createElement("button");
+  control.type = "button";
+  control.className = "action";
+  function showStatus(current) {
+    if (id !== inflight) return;
+    eudicWordEl.replaceChildren();
+    if (current === "saved") {
+      const badge = document.createElement("span");
+      badge.className = "eudic-badge";
+      badge.textContent = t("eudicSaved");
+      eudicWordEl.append(badge);
+    } else if (current === "disconnected") {
+      control.textContent = t("eudicConnect");
+      control.onclick = () => openSettings();
+      eudicWordEl.append(control);
+    } else if (current === "unsaved") {
+      control.textContent = t("eudicSave");
+      control.onclick = async () => {
+        control.disabled = true;
+        control.textContent = t("eudicSaving");
+        const saved = await window.linloop.eudicSaveWord(word, language);
+        control.disabled = false;
+        showStatus(saved);
+      };
+      eudicWordEl.append(control);
+    } else {
+      eudicWordEl.textContent = t("eudicError");
+    }
+    eudicWordEl.classList.remove("hidden");
+    resize();
+  }
+  showStatus(status);
+}
+
+async function showEudicMatches(language, id) {
+  const rows = [grammarResultsEl, refineResultsEl].map(section => section.querySelector(".result-row"));
+  const text = rows.map(row => row?.querySelector(".text")?.innerText || "");
+  const matches = await window.linloop.eudicMatches(text, language);
+  if (id !== inflight) return;
+  matches.forEach((words, index) => {
+    const element = rows[index]?.querySelector(".eudic-matches");
+    if (!element || !words.length) return;
+    const badge = document.createElement("span");
+    badge.className = "eudic-badge";
+    badge.textContent = "Eudic";
+    element.replaceChildren(badge, " ", words.join(", "));
+    element.classList.remove("hidden");
+  });
+  resize();
+}
+
 async function runRefine() {
   clearTimeout(timer);
   const text = input.value.trim();
@@ -286,6 +347,7 @@ async function runRefine() {
   if (speaking && speaking !== "input") stopSpeaking();
   const id = ++inflight;
   renderDictionary(null);
+  clearEudicWord();
   resetAssist();
   setStatus(t("generating"));
   resize();
@@ -293,7 +355,9 @@ async function runRefine() {
   try {
     const data = await window.linloop.refineStream({ text }, (event) => {
       if (id !== inflight) return;
-      if (event?.type === "model") {
+      if (event?.type === "eudic-word") {
+        void showEudicWord(event, id);
+      } else if (event?.type === "model") {
         models.add(event.model);
         setModelNote(models);
         setStatus("");
@@ -323,6 +387,7 @@ async function runRefine() {
     setModelNote(data.models || models);
     selected = 0;
     showAssist(false);
+    void showEudicMatches(data.language, id);
     setStatus(data.errors?.length ? data.errors.join(" ") : "");
     resize();
   } catch (err) {
@@ -369,6 +434,7 @@ input.addEventListener("input", () => {
   if (speaking) stopSpeaking();
   updateSpeechControls();
   renderDictionary(null);
+  clearEudicWord();
   resetAssist();
   showInputPreview();
   resize();
@@ -403,6 +469,11 @@ input.addEventListener("keydown", (event) => {
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !event.defaultPrevented && !event.isComposing && !composing) {
     event.preventDefault();
+    if (!modelList.classList.contains("hidden")) {
+      setPickerOpen(false);
+      modelSelect.focus();
+      return;
+    }
     window.linloop.hide();
   }
 });
@@ -449,7 +520,6 @@ function applyLanguage(language) {
   document.querySelectorAll(".language").forEach((button) => {
     button.classList.toggle("on", button.dataset.uiLanguage === activeUILanguage);
   });
-  availableHeading.textContent = t("addModel");
   setupLater.textContent = t("notNow");
   setModelNote(lastModels);
   updateHotkeyHint(savedHotkey);
@@ -560,6 +630,7 @@ let settingsRequest = 0;
 let modelRecoveryRequest = null;
 let defaultSetupRequest = null;
 function closeSettings() {
+  setPickerOpen(false);
   ++settingsRequest;
   modelRecoveryRequest = null;
   defaultSetupRequest = null;
@@ -572,6 +643,7 @@ async function openSettings({ draftRequest } = {}) {
   const request = ++settingsRequest;
   if (draftRequest != null && shell.classList.contains("settings-open")) {
     modelRecoveryRequest = draftRequest;
+    void refreshEudic();
     await refreshAIStatus(true);
     return;
   }
@@ -589,12 +661,49 @@ async function openSettings({ draftRequest } = {}) {
   settingsEl.querySelectorAll("details").forEach(details => { details.open = false; });
   showFieldStatus(modelStatus, modelRecoveryRequest != null ? t("selectModelForRecovery") : "");
   showFieldStatus(downloadStatus, "");
+  void refreshEudic();
   resize();
   await refreshAIStatus(modelRecoveryRequest != null);
 }
 document.getElementById("gear").addEventListener("click", () => openSettings());
 document.getElementById("settings-close").addEventListener("click", closeSettings);
 settingsEl.querySelectorAll("details").forEach(details => details.addEventListener("toggle", resize));
+document.getElementById("eudic-authorization").addEventListener("click", () => window.linloop.eudicAuthorization());
+const eudicStatus = document.getElementById("eudic-connection-status");
+const eudicActions = document.getElementById("eudic-actions");
+const eudicRetry = document.getElementById("eudic-retry");
+let pendingLogin = null;
+
+function renderEudicStatus(state, message) {
+  eudicStatus.dataset.state = state;
+  eudicStatus.textContent = message;
+  eudicActions.classList.toggle("hidden", state !== "disconnected");
+  eudicRetry.classList.toggle("hidden", state !== "unavailable");
+  resize();
+}
+
+async function refreshEudic(login = false) {
+  const request = settingsRequest;
+  if (login && !pendingLogin) {
+    pendingLogin = window.linloop.eudicLogin().finally(() => { pendingLogin = null; });
+  }
+  const connecting = Boolean(pendingLogin);
+  renderEudicStatus("checking", connecting ? t("eudicPrompt") : t("checking"));
+  const state = await (pendingLogin || window.linloop.eudicConnectionStatus()).catch(() => "unavailable");
+  if (request !== settingsRequest) return;
+  if (state === "connected") {
+    renderEudicStatus(state, t("eudicConnected"));
+    if (connecting && input.value.trim()) void runRefine();
+  } else if (state === "disconnected") {
+    renderEudicStatus(state, connecting ? t("eudicInvalid") : "");
+  } else {
+    renderEudicStatus("unavailable", t("eudicOffline"));
+  }
+}
+
+document.getElementById("eudic-connect").addEventListener("click", () => refreshEudic(true));
+eudicRetry.addEventListener("click", () => refreshEudic());
+
 
 document.getElementById("settings-save").addEventListener("click", async () => {
   const button = document.getElementById("settings-save");
@@ -635,6 +744,7 @@ document.getElementById("ui-language-modes").addEventListener("click", async eve
     const saved = await window.linloop.setSettings({ uiLanguage: activeUILanguage });
     applyLanguage(saved.uiLanguage);
     await refreshAIStatus();
+    void refreshEudic();
   } catch (error) {
     applyLanguage(previous);
     showFieldStatus(modelStatus, error.message || t("saveSettingsFailed"));
@@ -643,23 +753,33 @@ document.getElementById("ui-language-modes").addEventListener("click", async eve
 
 const aiStatusEl = document.getElementById("ai-status");
 const modelSettings = document.getElementById("model-settings") as HTMLFieldSetElement;
-const modelDropdown = document.getElementById("model-dropdown") as HTMLDetailsElement;
-const modelDropdownTrigger = document.getElementById("model-dropdown-trigger");
-const modelDropdownValue = document.getElementById("model-dropdown-value");
+const modelSelect = document.getElementById("model-select") as HTMLButtonElement;
+const modelPicker = document.getElementById("model-picker");
 const modelList = document.getElementById("model-list");
 
-modelDropdown.addEventListener("keydown", event => {
-  if (event.key !== "Escape" || !modelDropdown.open) return;
-  event.preventDefault();
-  modelDropdown.open = false;
-  modelDropdownTrigger.focus();
+function setPickerOpen(open) {
+  modelSelect.setAttribute("aria-expanded", String(open));
+  modelList.classList.toggle("hidden", !open);
+  resize();
+}
+modelSelect.addEventListener("click", () => setPickerOpen(modelList.classList.contains("hidden")));
+document.addEventListener("click", event => {
+  if (!modelList.classList.contains("hidden") && !event.composedPath().includes(modelPicker)) setPickerOpen(false);
 });
+modelPicker.addEventListener("keydown", event => {
+  if (!["ArrowDown", "ArrowUp"].includes(event.key) || event.target === downloadInput) return;
+  event.preventDefault();
+  setPickerOpen(true);
+  const controls = [...modelList.querySelectorAll("button:enabled, summary")].filter(control => control.checkVisibility());
+  const index = controls.indexOf(document.activeElement);
+  const down = event.key === "ArrowDown";
+  const next = index < 0 ? (down ? 0 : controls.length - 1) : index + (down ? 1 : -1);
+  controls.at(next % controls.length)?.focus();
+});
+
 const modelStatus = document.getElementById("model-status");
 const addModelRow = document.getElementById("add-model-row");
 const addModel = document.getElementById("add-model");
-const availableHeading = document.createElement("li");
-availableHeading.className = "model-list-heading";
-availableHeading.textContent = t("addModel");
 const downloadInput = document.getElementById("model-download") as HTMLInputElement;
 const downloadStatus = document.getElementById("model-download-status");
 
@@ -700,66 +820,74 @@ function modelRow(name) {
 
 function renderModelList(state) {
   const focus = document.activeElement.closest(".model-row");
-  const entries = new Map(state.models.map(name => [modelKey(name), { name, installed: true }]));
+  const installed = new Map(state.models.map(name => [modelKey(name), name]));
+  const entries = new Map();
   for (const model of [
     { name: state.defaultModel, size: state.defaultModelSize },
     ...state.downloadOptions,
+    ...state.models.map(name => ({ name })),
     { name: state.model },
     { name: state.pendingModel },
   ]) {
     if (model.name && !entries.has(modelKey(model.name))) entries.set(modelKey(model.name), model);
   }
 
+  modelSelect.value = state.ready ? state.model : "";
+  modelSelect.textContent = modelSelect.value || t("chooseModel");
+  modelSelect.disabled = false;
+
   const rows = [];
   const defaultKey = modelKey(state.defaultModel);
-  let hasAvailableHeading = false;
   for (const [key, entry] of entries) {
+    const downloaded = installed.has(key);
     const row = document.createElement("li");
-    row.className = entry.installed ? "model-row" : "model-row available";
+    row.className = downloaded ? "model-row" : "model-row available";
     row.dataset.model = key;
+    const choice = modelAction("", "model-choice");
+    choice.disabled = !downloaded;
+    choice.value = installed.get(key) || entry.name;
+    choice.setAttribute("aria-pressed", String(downloaded && key === modelKey(state.model)));
     const name = document.createElement("span");
     name.className = "model-name";
-    name.textContent = entry.name;
-    if (entry.installed) {
-      const choice = document.createElement("label");
-      choice.className = "model-choice";
-      const radio = document.createElement("input");
-      radio.type = "radio";
-      radio.name = "selected-model";
-      radio.value = entry.name;
-      radio.checked = key === modelKey(state.model);
-      choice.append(radio, name);
-      row.append(choice);
+    name.textContent = choice.value;
+    choice.append(name);
+    if (key === defaultKey) {
+      const badge = document.createElement("span");
+      badge.className = "model-default";
+      badge.textContent = t("modelDefault");
+      choice.append(badge);
+    }
+    if (entry.size) {
+      const size = document.createElement("span");
+      size.className = "model-size";
+      size.textContent = entry.size;
+      choice.append(size);
+    }
+    row.append(choice);
+    if (!downloaded && key === defaultKey) {
+      row.append(defaultActions);
+    } else if (!downloaded) {
+      const label = state.pendingModel && key === modelKey(state.pendingModel) ? t("resumeDownload") : t("download");
+      const button = modelAction(label);
+      button.dataset.download = entry.name;
+      button.disabled = !state.installed;
+      button.setAttribute("aria-label", `${label} ${entry.name}`);
+      row.append(button);
     } else {
-      if (entry.size) {
-        const size = document.createElement("span");
-        size.className = "model-size";
-        size.textContent = entry.size;
-        name.append(size);
-      }
-      row.append(name);
-      if (key === defaultKey) {
-        row.append(defaultActions);
-      } else {
-        if (!state.allowCustomModels && !hasAvailableHeading) {
-          rows.push(availableHeading);
-          hasAvailableHeading = true;
-        }
-        const resuming = state.pendingModel && key === modelKey(state.pendingModel);
-        const label = resuming ? t("resumeDownload") : t("download");
-        const button = modelAction(label);
-        button.dataset.download = entry.name;
-        button.setAttribute("aria-label", resuming
-          ? t("resumeActionAria", { model: entry.name })
-          : t("downloadActionAria", { model: entry.name }));
-        button.disabled = !state.installed;
-        row.append(button);
-      }
+      const active = key === modelKey(state.model);
+      const button = modelAction(t("modelDelete"), "action ghost model-delete");
+      button.dataset.delete = choice.value;
+      button.disabled = active || aiWorking;
+      if (active) button.title = t("modelSwitchFirst");
+      button.setAttribute("aria-label", active
+        ? `${choice.value}. ${button.title}`
+        : t("modelDeleteAria", { model: choice.value }));
+      row.append(button);
     }
     rows.push(row);
   }
   modelList.replaceChildren(...rows, addModelRow);
-  if (focus) modelRow(focus.dataset.model)?.querySelector("input, button:not(.hidden)")?.focus();
+  if (focus) modelRow(focus.dataset.model)?.querySelector("button:enabled:not(.hidden)")?.focus();
 }
 
 function guideModelRecovery(state, focus) {
@@ -769,7 +897,7 @@ function guideModelRecovery(state, focus) {
     message = t("selectedModelReady");
   } else if (state.models.length) {
     message = t("selectInstalledModel");
-    control = modelList.querySelector("input");
+    control = modelSelect;
   } else if (defaultSetupRequest != null) {
     message = t("downloadToCheckDraft", { model: state.defaultModel, size: state.defaultModelSize });
     if (!state.installed) message += t("setupAlsoDownloadsOllama");
@@ -779,11 +907,11 @@ function guideModelRecovery(state, focus) {
     control = aiInitialize;
   } else {
     message = t("downloadThenSelect");
-    control = modelRow(state.pendingModel || state.model)?.querySelector("button");
+    control = modelRow(state.pendingModel || state.model)?.querySelector("button:enabled");
   }
   showFieldStatus(modelStatus, message);
   if (focus && control) {
-    modelDropdown.open = true;
+    setPickerOpen(true);
     control.focus();
   }
 }
@@ -794,7 +922,6 @@ async function refreshAIStatus(focusRecovery = false) {
     const state = await window.linloop.aiStatus();
     if (id !== aiStatusRequest) return;
     selectedModel = state.model;
-    modelDropdownValue.textContent = state.ready ? state.model : t("chooseModel");
     aiStatusEl.textContent = state.message;
     modelSettings.disabled = aiWorking || state.busy;
     addModelRow.classList.toggle("hidden", !state.allowCustomModels);
@@ -824,27 +951,30 @@ function useChangedModel() {
   resetAssist();
   if (input.value.trim()) schedule();
 }
-modelList.addEventListener("change", async event => {
-  const choice = event.target.closest("input[name=selected-model]")?.value;
+async function selectModel(choice) {
   if (!choice || aiWorking) return;
+  setPickerOpen(false);
+  modelSelect.focus();
+  if (choice === modelSelect.value) return;
   const request = settingsRequest;
   setAIWorking(true);
   try {
-    const settings = await window.linloop.setSettings({ model: choice });
+    await window.linloop.setSettings({ model: choice });
     if (request === settingsRequest) {
-      modelDropdownValue.textContent = settings.model;
       showFieldStatus(downloadStatus, "");
-      modelDropdown.open = false;
-      modelDropdownTrigger.focus();
     }
     modelRecoveryRequest = null;
     showFieldStatus(modelStatus, "");
     useChangedModel();
   } catch (error) {
     showFieldStatus(modelStatus, error.message);
-  } finally { setAIWorking(false); await refreshAIStatus(); }
+  } finally {
+    aiWorking = false;
+    await refreshAIStatus();
+    if (request === settingsRequest) modelSelect.focus();
+  }
   resize();
-});
+}
 function updateDownloadProgress(message, active = true) {
   const bar = document.getElementById("model-progress") as HTMLProgressElement;
   if (!bar) return;
@@ -901,7 +1031,25 @@ async function downloadModel(model) {
   }
   return downloaded;
 }
+async function removeModel(model) {
+  if (aiWorking || !model) return;
+  setAIWorking(true);
+  showFieldStatus(downloadStatus, "");
+  try {
+    await window.linloop.deleteModel(model);
+    showFieldStatus(downloadStatus, t("modelDeleted", { model }));
+  } catch (error) {
+    showFieldStatus(downloadStatus, error.message);
+  } finally {
+    aiWorking = false;
+    await refreshAIStatus();
+  }
+}
 modelList.addEventListener("click", event => {
+  const choice = event.target.closest(".model-choice:enabled");
+  if (choice) selectModel(choice.value);
+  const remove = event.target.closest("button[data-delete]");
+  if (remove) removeModel(remove.dataset.delete);
   const button = event.target.closest("button[data-download]");
   if (button) downloadModel(button.dataset.download);
 });

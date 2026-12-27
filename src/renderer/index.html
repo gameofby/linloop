@@ -19,12 +19,17 @@
           </div>
           <div class="bar" role="toolbar" aria-label="写作操作" data-i18n-aria-label="writingActions">
             <button id="speak-input" class="speech hidden" title="朗读输入内容" aria-label="朗读输入内容" data-i18n-title="pronounceInput" data-i18n-aria-label="pronounceInput" disabled></button>
-            <button id="gear" class="icon" title="设置" aria-label="设置" data-i18n-title="settings" data-i18n-aria-label="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 3-.5 2-2 1-2-.5-2 3 1.5 1.5v3L3 14.5l2 3 2-.5 2 1 .5 2h4l.5-2 2-1 2 .5 2-3-1.5-1.5v-3L21 8.5l-2-3-2 .5-2-1-.5-2z"/><circle cx="12" cy="11.5" r="3"/></svg></button>
+            <button id="gear" class="icon" title="设置" aria-label="设置" data-i18n-title="settings" data-i18n-aria-label="settings"><svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M10.4 2h3.2l.6 2.3 1.7.7 2.1-1.1 2.1 2.1L19 8.1l.7 1.7 2.3.6v3.2l-2.3.6-.7 1.7 1.1 2.1-2.1 2.1-2.1-1.1-1.7.7-.6 2.3h-3.2l-.6-2.3-1.7-.7L6 20.1 3.9 18 5 15.9l-.7-1.7-2.3-.6v-3.2l2.3-.6.7-1.7L3.9 6 6 3.9 8.1 5l1.7-.7Z"/>
+                <circle cx="12" cy="12" r="3.5"/>
+              </svg>
+            </button>
           </div>
         </div>
       </div>
       <div id="status" role="status" class="status hidden"></div>
       <div id="dictionary" class="dictionary hidden"></div>
+      <div id="eudic-word" class="eudic-word hidden" aria-live="polite"></div>
       <div id="assist" class="assist hidden">
         <section id="grammar-section" class="output-section">
           <div id="grammar-title" class="section-title markdown" data-heading="grammar"></div>
@@ -41,11 +46,9 @@
           <legend id="model-label" data-i18n="model">模型</legend>
           <div class="setup-row">Ollama <span id="ai-status" role="status" aria-live="polite" data-i18n="checking">正在检查…</span></div>
           <div id="model-status" class="field-status hidden" role="status"></div>
-          <details id="model-dropdown" class="model-dropdown">
-            <summary id="model-dropdown-trigger" aria-labelledby="model-label model-dropdown-value">
-              <span id="model-dropdown-value" data-i18n="chooseModel">选择模型</span>
-            </summary>
-            <ul id="model-list" class="model-list" aria-label="模型列表" data-i18n-aria-label="models">
+          <div id="model-picker">
+            <button id="model-select" class="model-select" type="button" aria-expanded="false" aria-controls="model-list" aria-labelledby="model-label model-select" disabled>选择模型</button>
+            <ul id="model-list" class="model-list hidden" aria-labelledby="model-label">
               <li id="add-model-row" class="hidden">
                 <details id="add-model">
                   <summary data-i18n="addModel">添加模型</summary>
@@ -56,7 +59,7 @@
                 </details>
               </li>
             </ul>
-          </details>
+          </div>
           <progress id="model-progress" class="hidden" aria-label="模型下载进度" data-i18n-aria-label="modelDownloadProgress"></progress>
           <div id="model-download-status" class="field-status hidden" role="status"></div>
         </fieldset>
@@ -68,6 +71,21 @@
           <label><span data-i18n="uiLanguage">界面语言</span> <div class="modes" id="ui-language-modes"><button type="button" class="mode language on" data-ui-language="zh" data-i18n="languageChinese">中文</button><button type="button" class="mode language" data-ui-language="en" data-i18n="languageEnglish">English</button><button type="button" class="mode language" data-ui-language="fr" data-i18n="languageFrench">Français</button></div></label>
           <label class="check"><input id="dictionary-first" type="checkbox" /><span data-i18n="dictionaryFirst">优先查词典</span></label>
         </details>
+        <section class="plugins" aria-labelledby="plugins-title">
+          <h2 id="plugins-title" data-i18n="plugins">Plugins</h2>
+          <div class="plugin-panel">
+            <svg class="plugin-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14M17 4v7l2-1.5 1 .75"/>
+            </svg>
+            <div class="plugin-info"><strong>Eudic</strong><span data-i18n="eudicInfo">Studylist matches and word saving</span></div>
+            <span id="eudic-connection-status" role="status"></span>
+            <div id="eudic-actions" class="hidden">
+              <button id="eudic-authorization" data-i18n="eudicToken" type="button" class="action ghost">Get Eudic token</button>
+              <button id="eudic-connect" data-i18n="eudicConnect" type="button" class="action">Connect Eudic</button>
+            </div>
+            <button id="eudic-retry" data-i18n="eudicRetry" type="button" class="action hidden">Retry</button>
+          </div>
+        </section>
         <footer class="settings-actions"><button id="settings-save" class="action" data-i18n="done">完成</button></footer>
       </div>
       <div id="model-note" class="model-note hidden"></div>

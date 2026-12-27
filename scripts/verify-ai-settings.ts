@@ -7,7 +7,7 @@ const localAI = require("../src/main/local-ai");
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "linloop-ai-settings-"));
 app.setPath("userData", dir);
 let finish, fail;
-let initialized = 0, downloads = 0, installed = false;
+let initialized = 0, downloads = 0, deletions = 0, installed = false;
 const models = [];
 const mlx = localAI.DOWNLOAD_OPTIONS.length > 0;
 const extra = mlx ? "qwen3.5:0.8b-nvfp4" : "qwen3:0.6b";
@@ -21,6 +21,10 @@ localAI.downloadModel = async (model, report) => {
   downloads++; report("Downloading… 25%");
   await new Promise((resolve, reject) => { finish = resolve; fail = reject; });
   models.push(model);
+};
+localAI.deleteModel = async model => {
+  deletions++;
+  models.splice(models.indexOf(model), 1);
 };
 localAI.LocalAI.prototype.ollamaBinary = () => installed ? "/fixture/ollama" : undefined;
 localAI.LocalAI.prototype.models = async () => installed
@@ -46,6 +50,14 @@ async function run() {
   const alignment = await js("({input:input.getBoundingClientRect().top, actions:document.querySelector('.bar').getBoundingClientRect().top, height:innerHeight})");
   assert.ok(Math.abs(alignment.input - alignment.actions) < 2, 'Toolbar must align with the first input line');
   assert.ok(alignment.input < 30, 'Input must start near the top without a separate toolbar row');
+  const icons = await js(`['speak-input', 'gear'].map(id => {
+    const button = document.getElementById(id).getBoundingClientRect();
+    const icon = document.querySelector('#' + id + ' svg').getBoundingClientRect();
+    return { top: icon.top, right: innerWidth - button.right, width: icon.width, height: icon.height };
+  })`);
+  assert.equal(icons[0].top, icons[1].top);
+  assert.ok(icons.every(icon => icon.width === 18 && icon.height === 18));
+  assert.ok(icons[1].right <= 14, 'Keep Settings near the right edge');
   assert.ok(alignment.height <= 200, 'The empty paper must not reserve a large blank window');
   await wait(100); fs.writeFileSync(path.join(out, "compact-paper.png"), (await win.capturePage()).toPNG());
   await js("input.value = ''; document.getElementById('gear').click()");
@@ -53,10 +65,12 @@ async function run() {
   assert.equal(await js("getComputedStyle(document.querySelector('.writing-area')).display"), 'none', 'Settings must replace the editor');
   assert.equal(await js("document.querySelectorAll('#settings details[open]').length"), 0);
   assert.equal(await js("document.querySelector('#host, #ai-install') === null"), true);
-  assert.equal(await js("modelDropdownValue.textContent"), "Choose a model");
+  assert.equal(await js("modelSelect.textContent"), "Choose a model");
   assert.equal(await js("modelList.checkVisibility()"), false);
-  await js("modelDropdownTrigger.click()");
-  assert.equal(await js("modelDropdown.open && modelList.checkVisibility()"), true);
+  await js("modelSelect.click()");
+  assert.equal(await js("modelList.checkVisibility()"), true);
+  assert.equal(await js("modelList.querySelectorAll('.model-default').length"), 1);
+  assert.equal(await js("modelList.querySelectorAll('.model-choice:enabled').length"), 0);
   await js("aiInitialize.click()");
   await until(() => initialized === 1);
   await js("document.getElementById('ai-initialize').click()");
@@ -71,15 +85,22 @@ async function run() {
   finish();
   await until(() => js("!aiInitialize.isConnected && !modelSettings.disabled"));
   assert.equal(store.getSettings().model, localAI.DEFAULT_MODEL);
-  const choice = model => `modelRow(${JSON.stringify(model)}).querySelector('input')`;
-  const download = model => `modelRow(${JSON.stringify(model)}).querySelector('button')`;
-  assert.equal(await js(`${choice(localAI.DEFAULT_MODEL)}.checked`), true);
-  assert.equal(await js("modelDropdownValue.textContent"), localAI.DEFAULT_MODEL);
-  await wait(100); fs.writeFileSync(path.join(out, "model-dropdown-open.png"), (await win.capturePage()).toPNG());
+  const download = model => `modelRow(${JSON.stringify(model)}).querySelector('button[data-download]')`;
+  const hasOption = model => `Boolean(modelRow(${JSON.stringify(model)})?.querySelector('.model-choice:enabled'))`;
+  assert.equal(await js("modelSelect.value"), localAI.DEFAULT_MODEL);
+  assert.equal(await js(hasOption(localAI.DEFAULT_MODEL)), true);
+  assert.equal(await js("modelSelect.disabled"), false);
+  await js("if (modelList.classList.contains('hidden')) modelSelect.click()");
+  await wait(100); fs.writeFileSync(path.join(out, "model-dropdown.png"), (await win.capturePage()).toPNG());
   assert.equal(await js("addModelRow.classList.contains('hidden')"), mlx);
-  assert.equal(await js("availableHeading.isConnected"), mlx);
+  assert.equal(await js("modelList.checkVisibility()"), true);
+  assert.equal(await js(`modelRow('${localAI.DEFAULT_MODEL}').querySelector('button[data-delete]').disabled`), true);
   assert.equal(await js(`modelRow('${extra}').classList.contains('available')`), true);
-  assert.equal(await js(`getComputedStyle(modelRow('${extra}')).color !== getComputedStyle(modelRow('${localAI.DEFAULT_MODEL}')).color`), true);
+  assert.equal(await js(`getComputedStyle(modelRow('${extra}')).color !== getComputedStyle(modelSelect).color`), true);
+  assert.equal(await js(hasOption(extra)), false, "An uninstalled model must not be selectable");
+  await js(`modelRow('${extra}').querySelector('.model-choice').click()`);
+  assert.equal(downloads, 0);
+  assert.equal(store.getSettings().model, localAI.DEFAULT_MODEL);
   assert.equal(await js(`${download(extra)}.textContent`), "Download");
   await js(`${download(extra)}.click()`);
   await until(() => downloads === 1);
@@ -90,29 +111,25 @@ async function run() {
   fs.writeFileSync(path.join(out, "model-progress.png"), (await win.capturePage()).toPNG());
   assert.equal(await js("document.getElementById('model-progress').classList.contains('hidden')"), false);
   finish();
-  await until(() => js(`${choice(extra)} !== null && !modelSettings.disabled`));
-  assert.equal(await js(`modelRow('${extra}').querySelector('button')`), null);
-  assert.equal(await js(`modelRow('${extra}').classList.contains('available')`), false);
+  await until(() => js(`${hasOption(extra)} && !modelSettings.disabled`));
+  assert.equal(await js(`${download(extra)} === null`), true);
   assert.equal(store.getSettings().model, localAI.DEFAULT_MODEL);
-  await js(`${choice(extra)}.click()`);
+  await js(`modelRow('${extra}').querySelector('.model-choice').click()`);
   await until(() => store.getSettings().model === extra);
-  await until(() => js(`${choice(extra)}.checked && !modelSettings.disabled`));
-  assert.equal(await js("modelDropdown.open"), false);
-  assert.equal(await js("modelDropdownValue.textContent"), extra);
+  await until(() => js(`modelSelect.value === ${JSON.stringify(extra)} && !modelSettings.disabled`));
   assert.equal(await js("downloadStatus.classList.contains('hidden')"), true);
-  assert.equal(await js("document.activeElement === modelDropdownTrigger"), true);
-  await wait(100); fs.writeFileSync(path.join(out, "model-dropdown-closed.png"), (await win.capturePage()).toPNG());
-  await js(`modelDropdownTrigger.click(); ${choice(extra)}.focus();
-    ${choice(extra)}.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))`);
-  assert.equal(await js("!modelDropdown.open && document.activeElement === modelDropdownTrigger"), true);
-  await js("modelDropdownTrigger.click()");
+  assert.equal(await js("document.activeElement === modelSelect"), true);
+  assert.equal(await js("modelList.checkVisibility()"), false);
+  await js('modelSelect.click()');
+  assert.equal(await js(`modelRow('${localAI.DEFAULT_MODEL}').querySelector('.model-default').textContent`), 'Default');
+  assert.equal(await js(`modelRow('${extra}').querySelector('.model-choice').getAttribute('aria-pressed')`), 'true');
   assert.equal(initialized, 2); assert.equal(downloads, 1);
   if (!mlx) {
     await js(`addModel.open = true; downloadInput.value = '${custom}';
       document.getElementById('add-model-form').requestSubmit()`);
     await until(() => downloads === 2);
     finish();
-    await until(() => js(`modelRow('${custom}')?.querySelector('input') != null && !modelSettings.disabled`));
+    await until(() => js(`${hasOption(custom)} && !modelSettings.disabled`));
     assert.equal(await js("downloadInput.value"), "");
     assert.equal(store.getSettings().model, extra);
     models.splice(models.indexOf(custom), 1);
@@ -148,7 +165,7 @@ async function run() {
       return [cursor, dragging];
     }
     return [...points.map(([x, y]) => check(document.elementFromPoint(x, y))),
-      ...[modelDropdownTrigger, document.querySelector('#preferences summary'), modelList.querySelector('button')].map(check)];
+      ...[modelSelect, document.querySelector('#preferences summary'), modelList.querySelector('button')].map(check)];
   })()`);
   assert.deepEqual(dragTargets.slice(0, 4), Array.from({ length: 4 }, () => ["grab", true]),
     "Each settings margin must start a drag and show an open hand");
@@ -159,9 +176,9 @@ async function run() {
   models.splice(models.indexOf(extra), 1);
   const checkDraft = () => js("input.value = 'Keep this draft.'; runRefine()");
   await checkDraft();
-  assert.equal(await js("shell.classList.contains('settings-open') && modelDropdown.open"), true,
-    "A missing model must open Settings and expand the dropdown");
-  assert.equal(await js("document.activeElement === modelList.querySelector('input')"), true);
+  assert.equal(await js("shell.classList.contains('settings-open')"), true,
+    "A missing model must open Settings");
+  assert.equal(await js("document.activeElement === modelSelect"), true);
   assert.match(await js("modelStatus.textContent"), /Select an installed model/);
   assert.equal(await js("input.value"), "Keep this draft.");
 
@@ -177,6 +194,9 @@ async function run() {
   await checkDraft();
   assert.equal(await js("document.activeElement === aiInitialize"), true);
   assert.equal(await js("aiInitialize.textContent"), "Download default model");
+  assert.equal(await js("aiStatusEl.textContent"), "Ready");
+  assert.equal(await js("aiInitialize.closest('.model-row').querySelector('.model-choice').disabled"), true);
+  assert.equal(await js("aiInitialize.closest('.model-row').querySelector('.model-default').textContent"), 'Default');
   assert.match(await js("modelStatus.textContent"), mlx ? /4\.0 GB/ : /398 MB/);
   assert.equal(initialized, 2, "Opening the offer must not start a download");
   await js("document.getElementById('setup-later').click()");
@@ -209,7 +229,18 @@ async function run() {
   assert.equal(await js("input.value"), "Keep this draft.");
   assert.equal(store.getSettings().model, localAI.DEFAULT_MODEL);
   assert.deepEqual(requests, ["grammar", "refine"].map(mode => ({ mode, text: "Keep this draft.", model: localAI.DEFAULT_MODEL })));
-  console.log("PASS: model dropdown opens and closes, row downloads, direct selection, drag margins, model recovery, download confirmation and decline, setup retry, and automatic draft retry");
+  models.push(extra);
+  await js("refreshAIStatus(); modelSelect.click()");
+  const remove = model => `modelRow(${JSON.stringify(model)}).querySelector('button[data-delete]')`;
+  assert.equal(await js(`${remove(localAI.DEFAULT_MODEL)}.disabled`), true);
+  assert.equal(await js(`${remove(extra)}.disabled`), false);
+  await assert.rejects(js(`window.linloop.deleteModel(${JSON.stringify(localAI.DEFAULT_MODEL)})`), /Switch models/);
+  fs.writeFileSync(path.join(out, "model-delete.png"), (await win.capturePage()).toPNG());
+  await js(`${remove(extra)}.click()`);
+  await until(() => deletions === 1 && !models.includes(extra));
+  await until(() => js(`${remove(extra)} === null`));
+  assert.equal(await js("downloadStatus.textContent"), `${extra} deleted.`);
+  console.log("PASS: downloaded-only model selection, row downloads and deletion, active-model protection, drag margins, model recovery, download confirmation and decline, setup retry, and automatic draft retry");
 }
 run().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => {
   fs.rmSync(dir, { recursive: true, force: true }); app.exit(process.exitCode || 0);

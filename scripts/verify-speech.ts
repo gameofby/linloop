@@ -98,7 +98,7 @@ app.whenReady().then(async () => {
   require("../src/main/main");
   await until(() => BrowserWindow.getAllWindows().length > 0);
   const win = BrowserWindow.getAllWindows()[0];
-  assert.equal(app.dock.isVisible(), true);
+  assert.equal(app.dock.isVisible(), false);
   assert.equal(win.isAlwaysOnTop(), true);
   assert.equal(win.isVisibleOnAllWorkspaces(), true);
   const js = (source) => win.webContents.executeJavaScript(source);
@@ -212,7 +212,7 @@ app.whenReady().then(async () => {
   assert.equal(await js("document.getElementById('speak-input').classList.contains('playing')"), false);
   assert.equal(await js("getComputedStyle(document.querySelector('.shell')).boxShadow"), "none");
   assert.equal(await js("getComputedStyle(document.querySelector('.shell')).marginTop"), "0px");
-  assert.equal(await js("getComputedStyle(document.querySelector('.shell')).borderRadius"), "4px");
+  assert.equal(await js("getComputedStyle(document.querySelector('.shell')).borderRadius"), "12px");
   assert.equal(await js("document.querySelector('.grip') === null"), true);
   assert.equal(await js("document.querySelector('.speech').querySelectorAll('svg').length > 0"), true);
   assert.equal(await js("getComputedStyle(document.querySelector('.speech')).backgroundColor"), "rgba(0, 0, 0, 0)");

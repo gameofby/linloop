@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { app, BrowserWindow, globalShortcut } = require("electron");
+const { app, BrowserWindow, globalShortcut, Tray, nativeImage } = require("electron");
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "linloop-window-"));
 app.setPath("userData", dir);
@@ -26,6 +26,18 @@ async function run() {
   const store = require("../src/main/store");
   await store.init();
   store.setSettings({ hotkey });
+  let tray;
+  if (process.platform === 'darwin') {
+    const image = nativeImage.createFromPath(path.join(__dirname, '../src/main/LinloopTemplate.png'));
+    assert.deepEqual(image.getSize(), { width: 16, height: 16 });
+    assert.ok(image.getScaleFactors().includes(2));
+    const setToolTip = Tray.prototype.setToolTip;
+    Tray.prototype.setToolTip = function (title) {
+      tray = this;
+      Tray.prototype.setToolTip = setToolTip;
+      return setToolTip.call(this, title);
+    };
+  }
   require("../src/main/main");
   await until(() => openWindow && BrowserWindow.getAllWindows().length, "Window must load");
   assert.ok(globalShortcut.isRegistered(hotkey), "The test shortcut must be registered");
@@ -60,7 +72,11 @@ async function run() {
     other.setFullScreen(false);
     await until(() => !other.isFullScreen(), "The other window must leave full screen");
     await wait(1000);
-    assert.ok(app.dock.isVisible(), "The Dock icon must provide native Quit access");
+    assert.equal(app.dock.isVisible(), false);
+    let menu;
+    tray.popUpContextMenu = value => { menu = value; };
+    tray.emit('right-click');
+    assert.ok(menu.items.some(item => item.role === 'quit'));
   }
   other.destroy();
   openWindow();
@@ -80,9 +96,10 @@ async function run() {
   win.webContents.sendInputEvent({ type: "keyDown", keyCode: "Escape" });
   win.webContents.sendInputEvent({ type: "keyUp", keyCode: "Escape" });
   await until(() => !win.isVisible(), "Escape must hide the window");
-  app.emit("activate");
-  await until(inputFocused, "Dock activation must restore the input caret");
-  assert.ok(win.isVisible(), "Dock activation must reopen the hidden window");
+  if (tray) tray.emit('click');
+  else app.emit('activate');
+  await until(inputFocused, "Opening the editor must restore the input caret");
+  assert.ok(win.isVisible(), "Opening the editor must show the hidden window");
   await win.webContents.executeJavaScript("document.getElementById('gear').focus()");
   win.webContents.sendInputEvent({ type: "keyDown", keyCode: "Escape" });
   win.webContents.sendInputEvent({ type: "keyUp", keyCode: "Escape" });
@@ -91,10 +108,11 @@ async function run() {
   win.close();
   app.emit("activate");
   win = BrowserWindow.getAllWindows()[0];
-  assert.ok(win && win.isVisible(), "Dock activation must recreate a closed window");
+  await until(() => win && win.isVisible(), "Activation must recreate a closed window");
   app.once("will-quit", () => {
     assert.equal(globalShortcut.isRegistered(hotkey), false);
-    console.log("PASS: launch caret, focus during page load, Dock input focus, focus loss, full screen, shortcut, Escape, Dock activation, native close, and Quit cleanup");
+    if (tray) assert.ok(tray.isDestroyed());
+    console.log("PASS: launch caret, focus during page load, menu bar, focus loss, full screen, shortcut, Escape, native close, and Quit cleanup");
   });
   app.quit();
 }

@@ -26,6 +26,8 @@ async function run() {
     setPosition: (x, y) => { bounds = { ...bounds, x, y }; },
   };
   const electron = {
+    nativeImage: { createFromPath: () => ({ setTemplateImage() {} }) },
+    Tray: class { setToolTip() {} on() {} },
     app: {
       whenReady: () => Promise.resolve(),
       dock: { hide() {} },

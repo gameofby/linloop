@@ -101,18 +101,21 @@ Input: ${JSON.stringify(text)}`;
 
 function refinePrompt(text, bank, language) {
   const task = language === "fr"
-    ? "Améliore la formulation en français naturel, sans résumer. Conserve toutes les informations et toutes les questions."
-    : "Improve the wording in natural English. This is editing, not summarization. Preserve every fact, time qualifier, negation, and question.";
+    ? "Reformule le texte comme le ferait un francophone. Remplace les calques par des tournures idiomatiques. Par exemple, « Je suis en accord avec toi » devient « Je suis d’accord avec toi »."
+    : `Write the way a native English speaker would express the same idea in this context. Prefer direct verbs, natural word order and idiomatic phrasing. Keep product names and UI labels verbatim. Keep who does what exactly the same.
+Example: "I often have difficulty in finding the right words when I am under pressure." → "I often struggle to find the right words under pressure."`;
   const context = language === "fr" ? "" : `Stored bank (use only if it fits):\n${formatBank(bank)}`;
   return `Rewrite the input into natural ${languageName(language)}. Give exactly one best option.
 Target language: ${languageName(language)}.
 ${task}
 ${context}
 Edit the ENTIRE input, including every sentence and question. Do not answer questions.
-Prefer clear, fluent wording. Improve awkward phrasing while preserving the speaker and meaning.
+Go beyond grammar fixes, even when the input is grammatically correct. Recast clauses, change word order and trim wordy phrases for a natural rhythm.
+Keep the speaker's voice, tone and level of formality. Preserve every fact, negation, degree of certainty and question. Never summarize.
 Keep technical identifiers exactly as written. Do not remove details or add new claims.
-If no wording change improves the input, keep it unchanged.
-Before replying, check that every original information point and question is still present.
+Aim for a meaningful improvement in phrasing. Avoid forced synonyms and unnecessary formality.
+Before replying, check that every original information point and question is still present. Remove any invented reason, conclusion or action.
+Keep all time and frequency qualifiers explicit, even when you restructure the sentence.
 Return JSON only, with one results array containing one object with a text string.
 Return exactly one result. Do not explain or translate. Do not include learning lists.
 Input: ${JSON.stringify(text)}`;

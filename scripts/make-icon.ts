@@ -71,9 +71,13 @@ function writeIcon(filename, inset = 0) {
     }
   }
 
+  writePng(path.join(__dirname, "../build", filename), SIZE, raw);
+}
+
+function writePng(out, size, raw) {
   const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(SIZE, 0);
-  ihdr.writeUInt32BE(SIZE, 4);
+  ihdr.writeUInt32BE(size, 0);
+  ihdr.writeUInt32BE(size, 4);
   ihdr[8] = 8;
   ihdr[9] = 6;
   const png = Buffer.concat([
@@ -83,11 +87,39 @@ function writeIcon(filename, inset = 0) {
     chunk("IEND", Buffer.alloc(0)),
   ]);
 
-  const out = path.join(__dirname, "../build", filename);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, png);
   console.log("wrote", out);
 }
 
-writeIcon("icon.png");
-writeIcon("icon-mac.png", 100);
+function writeMenuIcon(scale) {
+  const size = 16 * scale;
+  const stride = size * 4 + 1;
+  const raw = Buffer.alloc(stride * size);
+  const samples = 8;
+  const grid = size * samples;
+  for (let row = 0; row < size; row++) {
+    for (let column = 0; column < size; column++) {
+      const inStem = column >= 5 * scale && column < 7 * scale;
+      const inBase = row >= 10 * scale && column < 12 * scale && column >= 5 * scale;
+      if (row >= 4 * scale && row < 12 * scale && (inStem || inBase)) continue;
+      let coverage = 0;
+      for (let sampleY = row * samples; sampleY < (row + 1) * samples; sampleY++) {
+        for (let sampleX = column * samples; sampleX < (column + 1) * samples; sampleX++) {
+          if (inRoundRect(sampleX, sampleY, grid, grid / 4)) coverage++;
+        }
+      }
+      raw[row * stride + column * 4 + 4] = Math.round(255 * coverage / (samples * samples));
+    }
+  }
+  const filename = scale === 1 ? "LinloopTemplate.png" : "LinloopTemplate@2x.png";
+  writePng(path.join(__dirname, "../compiled/src/main", filename), size, raw);
+}
+
+if (process.argv.includes("--menu-bar")) {
+  writeMenuIcon(1);
+  writeMenuIcon(2);
+} else {
+  writeIcon("icon.png");
+  writeIcon("icon-mac.png", 100);
+}

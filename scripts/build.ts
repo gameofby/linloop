@@ -5,6 +5,8 @@ rmSync("compiled", { force: true, recursive: true });
 execFileSync("bunx", ["tsc", "--project", "tsconfig.build.json"], { stdio: "inherit" });
 execFileSync("bunx", ["tsc", "--project", "tsconfig.renderer.json"], { stdio: "inherit" });
 execFileSync("bun", ["scripts/build-native.ts"], { stdio: "inherit" });
+execFileSync("bun", ["scripts/build-eudic.ts"], { stdio: "inherit" });
+execFileSync("bun", ["scripts/make-icon.ts", "--menu-bar"], { stdio: "inherit" });
 mkdirSync("compiled/native", { recursive: true });
 const renderer = readFileSync("compiled/src/renderer/app.js", "utf8");
 if (renderer.includes("Object.defineProperty(exports")) {

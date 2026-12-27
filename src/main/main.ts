@@ -2,10 +2,14 @@ const path = require("path");
 const {
   app,
   BrowserWindow,
+  Menu,
+  Tray,
+  nativeImage,
   globalShortcut,
   ipcMain,
   clipboard,
   screen,
+  shell,
 } = require("electron");
 const store = require("./store");
 const ollama = require("./ollama");
@@ -13,10 +17,12 @@ const localAI = require("./local-ai");
 const { ModelUnavailableError } = require("./model-unavailable");
 const speech = require("./speech");
 const dictionary = require("./dictionary");
+const eudic = require("./eudic");
 const { detectLanguage } = require("./language");
 const { normalizeUILanguage, setUILanguage, t, translate } = require("../shared/i18n");
 
 let win;
+let menuBarIcon;
 let registeredHotkey = "";
 let windowDrag = null;
 let speechRequest = 0;
@@ -34,6 +40,7 @@ function createWindow() {
     x: Math.round((width - 720) / 2),
     y: Math.round(height * 0.18),
     frame: false,
+    roundedCorners: false,
     transparent: true,
     resizable: false,
     movable: true,
@@ -115,10 +122,28 @@ function setWindowHeight(height) {
   win.setBounds({ x: bounds.x, y, width: 720, height: next });
 }
 
+function createMenuBarIcon() {
+  const image = nativeImage.createFromPath(path.join(__dirname, "LinloopTemplate.png"));
+  image.setTemplateImage(true);
+  menuBarIcon = new Tray(image);
+  menuBarIcon.setToolTip("Linloop");
+  menuBarIcon.on("click", showWindow);
+  menuBarIcon.on("right-click", () => {
+    const menu = Menu.buildFromTemplate([
+      { label: t("menuOpen"), click: showWindow },
+      { type: "separator" },
+      { label: t("quitLinloop"), role: "quit" },
+    ]);
+    menuBarIcon.popUpContextMenu(menu);
+  });
+  app.dock.hide();
+}
+
 app.whenReady().then(async () => {
   await store.init();
   const settings = store.getSettings();
   setUILanguage(settings.uiLanguage);
+  if (process.platform === "darwin") createMenuBarIcon();
   createWindow();
   const ok = bindHotkey(settings.hotkey);
   if (!ok) console.warn("hotkey failed:", settings.hotkey);
@@ -127,6 +152,7 @@ app.whenReady().then(async () => {
 
 app.on("activate", () => showWindow());
 app.on("will-quit", () => {
+  menuBarIcon?.destroy();
   localAI.stop();
   stopSpeech();
   globalShortcut.unregisterAll();
@@ -181,6 +207,14 @@ ipcMain.handle("ai-download", async (event, model) => {
   await localAI.downloadModel(selected, reportAI(event, "download", selected));
   return localAI.status(store.getSettings().model);
 });
+ipcMain.handle("ai-delete", async (event, model) => {
+  const selected = localAI.parseModel(model).model;
+  if (localAI.parseModel(store.getSettings().model).model === selected) {
+    throw new Error(t("modelSwitchFirst"));
+  }
+  await localAI.deleteModel(selected, reportAI(event, "delete", selected));
+  return localAI.status(store.getSettings().model);
+});
 
 ipcMain.handle("list-items", () => store.listItems());
 
@@ -194,6 +228,20 @@ ipcMain.handle("speak", async (_e, text) => {
 });
 ipcMain.handle("dictionary", async (_e, text) => await detectLanguage(text) === "fr" ? null : dictionary.lookup(text));
 ipcMain.handle("stop-speaking", stopSpeech);
+ipcMain.handle("eudic-connection-status", () => eudic.connectionStatus());
+ipcMain.handle("eudic-word-status", (_event, word, language) => eudic.wordStatus(word, language));
+ipcMain.handle("eudic-save-word", (_event, word, language) => eudic.saveWord(word, language));
+ipcMain.handle("eudic-matches", (_event, texts, language) => eudic.matches(texts, language));
+ipcMain.handle("eudic-authorization", () => shell.openExternal("https://my.eudic.net/OpenAPI/Authorization"));
+ipcMain.handle("eudic-login", async event => {
+  const window = BrowserWindow.fromWebContents(event.sender);
+  window?.setAlwaysOnTop(false);
+  try {
+    return await eudic.login();
+  } finally {
+    if (window && !window.isDestroyed()) window.setAlwaysOnTop(true, "screen-saver");
+  }
+});
 
 ipcMain.handle("save-items", (_e, items) => store.saveItems(items || []));
 
@@ -228,6 +276,13 @@ ipcMain.handle("refine-stream", async (event, payload) => {
   const requestId = String(payload?.requestId || "");
   if (!text) throw new Error(t("typeSentenceFirst"));
   const language = await detectLanguage(text);
+  const send = (message) => {
+    if (requestId && !event.sender.isDestroyed()) {
+      event.sender.send("refine-stream", { requestId, event: message });
+    }
+  };
+  const word = eudic.wordQuery(text);
+  if (word) send({ type: "eudic-word", word, language });
   if (language === "en" && settings.dictionaryFirst !== false) {
     try {
       const entry = await dictionary.lookup(text);
@@ -238,11 +293,6 @@ ipcMain.handle("refine-stream", async (event, payload) => {
       console.warn("macOS Dictionary lookup failed; using Ollama:", error);
     }
   }
-  const send = (message) => {
-    if (requestId && !event.sender.isDestroyed()) {
-      event.sender.send("refine-stream", { requestId, event: message });
-    }
-  };
   const bank = language === "fr" ? {} : store.itemsByKind();
   let connection;
   try {
@@ -278,6 +328,7 @@ ipcMain.handle("refine-stream", async (event, payload) => {
     .filter((item, index, all) =>
       all.findIndex((other) => other.kind === item.kind && other.term === item.term) === index);
   return {
+    language,
     grammar: grammar.results[0] || null,
     refine: refine.results.slice(0, 1),
     learnings,

@@ -20,7 +20,7 @@ All models run on your Mac.
 
 **[Download Linloop](https://github.com/gameofby/linloop/releases/latest)**
 
-Choose `arm64` for Apple Silicon and `x64` for Intel. Linloop needs macOS 14 or newer. Open the installer and move Linloop to Applications.
+Download `Linloop-<version>-mac-arm64.dmg` for Apple Silicon or `Linloop-<version>-mac-x64.dmg` for Intel. Replace `<version>` with the release number. Omit the initial `v`. Linloop needs macOS 14 or newer. Open the installer and move Linloop to Applications.
 
 ## Use
 
@@ -30,19 +30,43 @@ Choose `arm64` for Apple Silicon and `x64` for Intel. Linloop needs macOS 14 or 
 
 Press `Cmd+Enter` to check the text immediately. Press `Cmd+Shift+Enter` to copy the Refine result. The interface uses Chinese by default. You can change it to English or Français at any time.
 
+Linloop hides its Dock icon at startup. Click the L in the macOS menu bar to open the editor. Press `Esc` to hide the window. To quit, right-click the menu bar icon and select **Quit Linloop**.
+
+## Eudic
+
+1. Click the gear and go to **Settings → Plugins → Eudic**. If you see **Connected**, go to step 3.
+2. Select **Get Eudic token**, then **Connect Eudic**. Paste the token into the macOS dialog and save it.
+3. Enter one English or French word. Select **Save to Eudic as unknown** to add it to the default studylist for that language with one star. When you check a sentence, Linloop lists matching studylist words below each result.
+
+Eudic needs an internet connection. Linloop sends single-word queries to Eudic. It compares the results with your studylists on your Mac.
+
 ## Features
 
 - **Grammar:** Fix spelling and grammar.
 - **Refine:** Make the wording more natural. Keep the meaning. Do not summarize.
 - **Chinese translations:** Each English or French result has a Chinese translation.
 - **Automatic language detection:** Write in English or French. Linloop identifies the language.
-- **Local inference:** Linloop uses Ollama and local models. It does not send your draft to the cloud.
+- **Local inference:** Linloop uses Ollama and local models. It checks sentences on your Mac.
 - **macOS tools:** English dictionary, system speech, Markdown editing, and live results.
 
 ## Local AI
 
 On first use, Linloop helps you download Ollama and the default model. The default model is about 4 GB on Apple Silicon and about 398 MB on Intel.
 
-You can switch installed models in Settings. On Apple Silicon, you can also download smaller Qwen models. On Intel, you can add models from the official Ollama library. Linloop downloads models only from the official Ollama library.
+Open the list in **Settings → Model**. Select **Download** next to a model. After the download, click the model name to use it. To remove the active model, select a different model first. Then click **Delete**. On Apple Silicon, you can also download smaller Qwen models. On Intel, you can add models from the official Ollama library. Linloop downloads models only from the official Ollama library.
 
 This is a prototype. It does not synchronize data between devices.
+
+## Build on a Mac
+
+Install Bun, rustup, and the Xcode Command Line Tools. Run these commands in the repository root. The build compiles the Eudic CLI for both architectures.
+
+```sh
+rustup toolchain install 1.90.0 --profile minimal --target aarch64-apple-darwin,x86_64-apple-darwin
+bun install --frozen-lockfile
+node node_modules/electron/install.js
+bun run verify:eudic
+bun run dist:mac
+```
+
+Find the installers in `dist/`. GitHub Actions checks both apps and their bundled Eudic tools before it publishes the two DMG files listed above.

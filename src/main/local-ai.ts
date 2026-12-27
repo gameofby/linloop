@@ -177,7 +177,7 @@ class LocalAI {
       defaultModel: DEFAULT_MODEL, defaultModelSize: DEFAULT_MODEL_INFO.size, defaultReady: hasModel(models, DEFAULT_MODEL), models, downloadOptions: MLX_ONLY ? DOWNLOAD_OPTIONS : INTEL_DOWNLOAD_OPTIONS,
       allowCustomModels: !MLX_ONLY, busy: Boolean(this.busy),
       resumable, pendingModel, operation: this.installingModel,
-      message: this.busy ? this.message : !installed ? t("notInstalled") : hasModel(models, DEFAULT_MODEL) ? t("ready") : t("defaultModelNeeded") };
+      message: this.busy ? this.message : !installed ? t("notInstalled") : t("ready") };
   }
 
   run(executable, args, progress, timeout = 20 * 60 * 1000) {
@@ -368,6 +368,26 @@ class LocalAI {
     }, onProgress);
   }
 
+  deleteModel(value, onProgress = (_message: string) => {}) {
+    const selected = parseModel(value);
+    return this.operation(`delete:${selected.model}`, async progress => {
+      await this.startRuntime();
+      const entries = await this.models();
+      if (!hasModel(availableModels(entries), selected.model)) {
+        throw new Error(t("modelMissing"));
+      }
+      progress(t("deletingModel"));
+      const response = await fetch(`${this.host}/api/delete`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: selected.model }),
+        signal: AbortSignal.timeout(60_000),
+      });
+      if (!response.ok) throw new Error(t("deleteFailed", { status: response.status }));
+      progress(t("deleted"));
+    }, onProgress);
+  }
+
   stop() { this.closed = true; for (const child of this.children) child.kill(); this.children.clear(); }
 }
 
@@ -379,5 +399,6 @@ function manager() {
 module.exports = { DEFAULT_MODEL, DEFAULT_OLLAMA_MODEL: DEFAULT_MODEL, DOWNLOAD_OPTIONS, parseModel, LocalAI, downloadVerified,
   status: model => manager().status(model), initialize: progress => manager().setup(DEFAULT_MODEL, progress),
   downloadModel: (model, progress) => manager().downloadModel(model, progress),
+  deleteModel: (model, progress) => manager().deleteModel(model, progress),
   requireModel: model => manager().requireModel(model), connection: model => manager().connection(model),
   stop: () => instance?.stop() };

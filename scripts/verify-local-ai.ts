@@ -44,8 +44,16 @@ async function run() {
       await assert.rejects(ai.downloadModel(extra), /incompatible format/);
       entries.splice(1);
     }
-    let pulls = 0;
+    let pulls = 0, deletions = 0;
     globalThis.fetch = (async (url, options) => {
+      if (String(url).endsWith("/api/delete")) {
+        assert.equal(options.method, "DELETE");
+        const body = JSON.parse(options.body);
+        assert.equal(body.model, extra);
+        deletions++;
+        entries.splice(entries.findIndex(entry => entry.name === extra), 1);
+        return Response.json({ success: true });
+      }
       assert.ok(String(url).endsWith("/api/pull"));
       assert.equal(options.method, "POST");
       const body = JSON.parse(options.body);
@@ -65,6 +73,11 @@ async function run() {
     await assert.rejects(ai.requireModel(mlx ? "qwen3.5:2b-nvfp4" : "qwen3:8b"), /Download/);
     assert.equal(pulls, 1, 'Selecting a missing model must never download it');
     assert.equal(await ai.requireModel(extra), extra);
+    await ai.deleteModel(extra);
+    assert.equal(deletions, 1);
+    assert.equal((await ai.models()).some(entry => entry.name === extra), false);
+    await assert.rejects(ai.deleteModel(extra), /not installed/);
+    entries.push(modelEntry(extra));
     assert.throws(() => ai.setup(extra), /default model/);
 
     const missing = new LocalAI(root);
@@ -106,7 +119,7 @@ async function run() {
       await store.init(legacy);
       assert.equal(store.getSettings().model, extra, 'A supported MLX selection must survive restart');
     }
-    console.log("PASS: official-library-only downloads, existing runtime and model reuse, stopped service detection, separate initialization and model download, cached download skip, missing-model selection, and runtime checksums");
+    console.log("PASS: official-library-only downloads, existing runtime and model reuse, stopped service detection, separate initialization, model download and deletion, cached download skip, missing-model selection, and runtime checksums");
   } finally { globalThis.fetch = originalFetch; ai.stop(); rmSync(root, { recursive: true, force: true }); }
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });
